@@ -1,13 +1,14 @@
 // Home: the next live as one white hero card (or a gray empty
-// surface), then the ideas section — heading + count, tag filter
-// chips, and the ideas in one white card, newest first. No FAB here
-// (DESIGN.md); adding an idea is the card's bottom row.
+// surface), then the ideas section — heading + count + the round
+// add button (DESIGN.md), tag filter chips, and the ideas in one
+// white card, newest first. No FAB here (DESIGN.md).
 
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import type { Dataset, EventRow, IdeaRow } from "../lib/types";
 import { dateParts, todayLocalStr } from "../lib/format";
 import { ideaStamp, parseTags, sortIdeas } from "../lib/ideas";
+import { RoundIconButton } from "../ui/RoundIconButton";
 import { FIXTURE_MODE } from "../fixture";
 
 export function HomeScreen({
@@ -27,10 +28,12 @@ export function HomeScreen({
 }) {
   const todayStr = todayLocalStr();
   const nextEvent = useMemo(() => {
-    const sorted = [...data.events].sort((a, b) =>
-      (a.date || "9999") < (b.date || "9999") ? -1 : 1,
-    );
-    return sorted.find((e) => (e.date || "9999") >= todayStr) ?? null;
+    // Only dated events can be the next live: a dateless event must
+    // not win the slot just because "" sorts as "9999".
+    const sorted = [...data.events]
+      .filter((e) => e.date)
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+    return sorted.find((e) => e.date >= todayStr) ?? null;
   }, [data.events, todayStr]);
 
   const ideas = useMemo(() => sortIdeas(data.ideas ?? []), [data.ideas]);
@@ -117,10 +120,19 @@ export function HomeScreen({
       )}
 
       <section aria-label="アイディア">
-        <div className="flex items-baseline gap-2">
+        <div className="flex items-center gap-2">
           <h2 className="text-[15px] font-semibold">アイディア</h2>
           <span className="text-xs tabular-nums text-[var(--dim)]">
             {ideas.length}件
+          </span>
+          <span className="ml-auto">
+            <RoundIconButton
+              label="アイディアを追加"
+              disabled={FIXTURE_MODE}
+              onClick={onNewIdea}
+            >
+              <Plus size={18} aria-hidden />
+            </RoundIconButton>
           </span>
         </div>
         {allTags.length > 0 && (
@@ -196,16 +208,6 @@ export function HomeScreen({
               })}
             </ul>
           )}
-          <button
-            type="button"
-            aria-label="アイディアを追加"
-            disabled={FIXTURE_MODE}
-            onClick={onNewIdea}
-            className="flex min-h-[48px] w-full items-center gap-1.5 py-2 text-left text-sm text-[var(--dim)] disabled:opacity-40"
-          >
-            <Plus size={16} aria-hidden />
-            アイディアを追加
-          </button>
         </div>
       </section>
     </div>

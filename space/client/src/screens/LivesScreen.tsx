@@ -6,7 +6,7 @@
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import type { Dataset, EventRow } from "../lib/types";
-import { dateParts, fmtMonthHeading, fmtYen } from "../lib/format";
+import { dateParts, fmtMonthHeading, fmtYen, todayLocalStr } from "../lib/format";
 import { Fab } from "../ui/Fab";
 
 export function LivesScreen({
@@ -32,6 +32,13 @@ export function LivesScreen({
     return out;
   }, [data.events]);
 
+  // The mock's list opens with a gray "次のライブは未登録" notice
+  // whenever nothing dated lies ahead (all-past list included).
+  const hasUpcoming = useMemo(() => {
+    const today = todayLocalStr();
+    return data.events.some((e) => e.date && e.date >= today);
+  }, [data.events]);
+
   const setlistCount = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of data.setlist) {
@@ -42,6 +49,14 @@ export function LivesScreen({
 
   return (
     <div className="pt-4">
+      {groups.length > 0 && !hasUpcoming && (
+        <div className="mb-5 rounded-[14px] bg-[var(--gap)] p-4">
+          <p className="text-sm font-semibold">次のライブは未登録</p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
+            右下の＋から追加できるよ
+          </p>
+        </div>
+      )}
       {groups.length === 0 ? (
         <div className="rounded-[14px] bg-[var(--gap)] p-4">
           <p className="text-sm font-semibold">まだライブがありません</p>
