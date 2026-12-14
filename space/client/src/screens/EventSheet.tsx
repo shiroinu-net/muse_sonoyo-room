@@ -146,7 +146,16 @@ export function EventSheet({
     (kindCounts.get("MC") ?? 0) > 0 && `MC${kindCounts.get("MC")}`,
   ]
     .filter(Boolean)
-    .join(" ");
+    .join("・");
+  // Mock summary: 「曲4・インプロ3・MC1 ・ 16:00〜16:42」 — the start
+  // is 開演 and the end is 開演 + the setlist's total minutes.
+  const setlistEnd =
+    event.startTime && setlistRows.length > 0
+      ? addMinutesToTime(event.startTime, totalMin)
+      : null;
+  const summaryLine = setlistEnd
+    ? `${countsLine} ・ ${event.startTime}〜${setlistEnd}`
+    : countsLine;
 
   // Setlist start times: accumulated from 開演.
   const setlistStarts = useMemo(() => {
@@ -282,34 +291,34 @@ export function EventSheet({
                 </p>
               )}
               <dl className="mt-3">
-                {event.venue && (
+                {(event.openTime || event.startTime) && (
                   <div className="flex py-1">
-                    <dt className="w-11 shrink-0 text-[13px] leading-5 text-[var(--dim)]">会場</dt>
-                    <dd className="min-w-0 flex-1 text-[13px] leading-5">{event.venue}</dd>
-                  </div>
-                )}
-                {event.openTime && (
-                  <div className="flex py-1">
-                    <dt className="w-11 shrink-0 text-[13px] leading-5 text-[var(--dim)]">開場</dt>
-                    <dd className="flex-1 text-[13px] leading-5 tabular-nums">{event.openTime}</dd>
-                  </div>
-                )}
-                {event.startTime && (
-                  <div className="flex py-1">
-                    <dt className="w-11 shrink-0 text-[13px] leading-5 text-[var(--dim)]">開演</dt>
-                    <dd className="flex-1 text-[13px] leading-5 tabular-nums">{event.startTime}</dd>
-                  </div>
-                )}
-                {notes.address && (
-                  <div className="flex py-1">
-                    <dt className="w-11 shrink-0 text-[13px] leading-5 text-[var(--dim)]">住所</dt>
-                    <dd className="min-w-0 flex-1 text-[13px] leading-5">{notes.address}</dd>
+                    <dt className="w-11 shrink-0 text-[13px] leading-5 text-[var(--dim)]">時間</dt>
+                    <dd className="flex-1 text-[13px] leading-5 tabular-nums">
+                      {[
+                        event.openTime && `開場 ${event.openTime}`,
+                        event.startTime && `開演 ${event.startTime}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" ・ ")}
+                    </dd>
                   </div>
                 )}
                 {notes.price && (
                   <div className="flex py-1">
                     <dt className="w-11 shrink-0 text-[13px] leading-5 text-[var(--dim)]">料金</dt>
                     <dd className="min-w-0 flex-1 text-[13px] leading-5">{notes.price}</dd>
+                  </div>
+                )}
+                {(event.venue || notes.address) && (
+                  <div className="flex py-1">
+                    <dt className="w-11 shrink-0 text-[13px] leading-5 text-[var(--dim)]">会場</dt>
+                    <dd className="min-w-0 flex-1 text-[13px] leading-5">
+                      {event.venue && <span className="block">{event.venue}</span>}
+                      {notes.address && (
+                        <span className="block text-[var(--dim)]">{notes.address}</span>
+                      )}
+                    </dd>
                   </div>
                 )}
                 {notes.memo && (
@@ -321,7 +330,7 @@ export function EventSheet({
                   </div>
                 )}
               </dl>
-              {event.venue && (
+              {(event.venue || notes.address) && (
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
                   target="_blank"
@@ -399,7 +408,7 @@ export function EventSheet({
                   <span className="text-sm font-semibold">分</span>
                 </p>
                 <p className="mt-1.5 text-xs tabular-nums text-[var(--dim)]">
-                  {setlistRows.length}項目 ・ {countsLine}
+                  {summaryLine}
                 </p>
                 {setlistRows.length === 0 ? (
                   <div className="mt-3 rounded-[14px] bg-[var(--gap)] p-4">
@@ -441,7 +450,12 @@ export function EventSheet({
                                   className="block truncate text-[15px]"
                                   style={{
                                     fontWeight: isSong ? 600 : 500,
-                                    color: !isSong && row.kind !== "繋ぎ" && row.kind !== "休憩" && row.kind !== "その他" ? ks.ink : undefined,
+                                    // Mock rule: the title itself carries
+                                    // the kind ink only when the title IS
+                                    // the kind name; a titled impro / MC
+                                    // keeps the default ink and shows the
+                                    // ■ kind line underneath instead.
+                                    color: !isSong && displayTitle === row.kind ? ks.ink : undefined,
                                   }}
                                 >
                                   {displayTitle}
