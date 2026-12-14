@@ -367,7 +367,7 @@ function FeesSection({
           <p className="text-sm font-semibold">まだギャラの記録がありません</p>
           {hasUnrecorded && (
             <p className="mt-1 text-xs text-[var(--dim)]">
-              下の「ギャラを追加」から記録できます
+              右下の＋から記録できます
             </p>
           )}
         </div>
@@ -417,17 +417,7 @@ function FeesSection({
           </ul>
         </div>
       )}
-      {hasUnrecorded && (
-        <button
-          type="button"
-          aria-label="ギャラを追加"
-          onClick={onAddFee}
-          className="mt-3 flex min-h-[48px] w-full items-center gap-1.5 px-1 py-2 text-left text-sm text-[var(--dim)]"
-        >
-          <Plus size={16} aria-hidden />
-          ギャラを追加
-        </button>
-      )}
+      <Fab label="ギャラを記録" onClick={onAddFee} />
     </div>
   );
 }
