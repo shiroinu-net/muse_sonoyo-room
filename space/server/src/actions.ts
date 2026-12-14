@@ -209,7 +209,13 @@ function withRecordedFees(data: Dataset): Dataset {
 // the old idea schema ({position, title, body, updated_at}) get their
 // `body` text moved to `detail` and their `createdAt` filled from
 // `updatedAt`, so no detail text is lost when the new schema parses
-// them. Rows already in the new shape are left untouched.
+// them. The backfills key on "no usable value", not key absence: a
+// row that carries `createdAt: ""` (or an empty `detail` next to a
+// non-empty legacy `body`) is upgraded too. Old rows also stored
+// tags comma-separated; they are rewritten to the new space-separated
+// format here, so the next push writes the new format (the client
+// parser accepts both either way). Rows already in the new shape are
+// left untouched.
 function upgradeIdeaRows(raw: unknown): void {
   if (raw == null || typeof raw !== "object" || !("ideas" in raw)) return;
   const ideas = (raw as { ideas: unknown }).ideas;
@@ -217,11 +223,27 @@ function upgradeIdeaRows(raw: unknown): void {
   for (const idea of ideas) {
     if (idea == null || typeof idea !== "object") continue;
     const o = idea as Record<string, unknown>;
-    if (!("detail" in o) && typeof o.body === "string") {
+    if (
+      (typeof o.detail !== "string" || o.detail === "") &&
+      typeof o.body === "string" &&
+      o.body !== ""
+    ) {
       o.detail = o.body;
     }
-    if (!("createdAt" in o)) {
+    if (typeof o.createdAt !== "string" || o.createdAt === "") {
       o.createdAt = typeof o.updatedAt === "string" ? o.updatedAt : "";
+    }
+    if (typeof o.tags === "string" && /[、,]/.test(o.tags)) {
+      const seen = new Set<string>();
+      const parts: string[] = [];
+      for (const part of o.tags.split(/[\s、,]+/)) {
+        const t = part.replace(/^#/, "").trim();
+        if (t && !seen.has(t)) {
+          seen.add(t);
+          parts.push(t);
+        }
+      }
+      o.tags = parts.join(" ");
     }
   }
 }
