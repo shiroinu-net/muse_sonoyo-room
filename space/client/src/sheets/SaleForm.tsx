@@ -63,9 +63,14 @@ export function SaleForm({
     if (dirty) setConfirmingDiscard(true);
     else onClose();
   };
+  // Quantity is a count of items: it must be a whole number. Never
+  // round it silently (1.5 must not become 2) — reject it instead.
+  const quantityNum = Number(quantity);
+  const quantityValid =
+    quantity.trim() !== "" && Number.isInteger(quantityNum) && quantityNum >= 1;
   const amount =
     Math.max(0, Math.round(Number(unitPrice) || 0)) *
-    Math.max(0, Math.round(Number(quantity) || 0));
+    (Number.isFinite(quantityNum) && quantityNum > 0 ? quantityNum : 0);
   const submit = () => {
     if (!date) {
       setError("日付を入力してください");
@@ -75,8 +80,8 @@ export function SaleForm({
       setError("商品を選んでください");
       return;
     }
-    if (!(Math.round(Number(quantity) || 0) >= 1)) {
-      setError("数量は1以上で入力してください");
+    if (!quantityValid) {
+      setError("数量は1以上の整数で入力してください");
       return;
     }
     onSave({
@@ -86,7 +91,7 @@ export function SaleForm({
       place: place.trim(),
       productName: productName.trim(),
       unitPrice: Math.max(0, Math.round(Number(unitPrice) || 0)),
-      quantity: Math.max(0, Math.round(Number(quantity) || 0)),
+      quantity: quantityNum,
       notes: notes.trim(),
     });
   };

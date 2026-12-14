@@ -131,21 +131,21 @@ function SalesSection({
           ? 1
           : -1,
     );
-    const out: Array<{
-      key: string;
-      date: string;
-      place: string;
-      total: number;
-      items: MerchSaleRow[];
-    }> = [];
+    // Group by date + place with a Map: merging only *consecutive*
+    // rows would split one date+place into two groups (with duplicate
+    // React keys) whenever another place interleaves in sort order.
+    const byKey = new Map<
+      string,
+      { key: string; date: string; place: string; total: number; items: MerchSaleRow[] }
+    >();
     for (const s of sorted) {
       const key = `${s.date}\u0001${s.place}`;
-      const last = out[out.length - 1];
-      if (last && last.key === key) {
-        last.items.push(s);
-        last.total += s.unitPrice * s.quantity;
+      const g = byKey.get(key);
+      if (g) {
+        g.items.push(s);
+        g.total += s.unitPrice * s.quantity;
       } else {
-        out.push({
+        byKey.set(key, {
           key,
           date: s.date,
           place: s.place,
@@ -154,7 +154,7 @@ function SalesSection({
         });
       }
     }
-    return out;
+    return [...byKey.values()];
   }, [data?.sales]);
 
   const busy = merch?.syncStatus === "pulling" || merch?.syncStatus === "pushing";
