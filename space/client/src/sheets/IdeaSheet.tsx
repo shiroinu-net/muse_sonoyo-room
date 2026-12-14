@@ -7,7 +7,7 @@
 import { useState } from "react";
 import type { IdeaRow } from "../lib/types";
 import { uid } from "../lib/format";
-import { fmtStampFull, normalizeTags } from "../lib/ideas";
+import { fmtStampFull, normalizeTags, parseTags } from "../lib/ideas";
 import { FIELDS } from "../lib/fields";
 import { BottomSheet, SheetBody } from "../ui/BottomSheet";
 import {
@@ -21,12 +21,15 @@ import {
 
 export function IdeaSheet({
   initial,
+  existingTags = [],
   onClose,
   onSave,
   onDelete,
   deletePending,
 }: {
   initial: IdeaRow | null;
+  /** Tag names already used by other ideas, offered as toggle chips. */
+  existingTags?: string[];
   onClose: () => void;
   onSave: (idea: IdeaRow) => void;
   onDelete?: () => void;
@@ -48,9 +51,17 @@ export function IdeaSheet({
     if (dirty) setConfirmingDiscard(true);
     else onClose();
   };
+  const selectedTags = parseTags(tags);
+  const toggleTag = (tag: string) => {
+    setTags(
+      selectedTags.includes(tag)
+        ? selectedTags.filter((t) => t !== tag).join(" ")
+        : [...selectedTags, tag].join(" "),
+    );
+  };
   const submit = () => {
-    if (!title.trim() && !detail.trim()) {
-      setError("タイトルか詳細を入力してください");
+    if (!title.trim()) {
+      setError("タイトルを入力してください");
       return;
     }
     const now = new Date().toISOString();
@@ -116,6 +127,28 @@ export function IdeaSheet({
               placeholder="スペース区切りで複数入力可"
               className={inputCls}
             />
+            {existingTags.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="既存タグから選ぶ">
+                {existingTags.map((tag) => {
+                  const active = selectedTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleTag(tag)}
+                      className={
+                        active
+                          ? "flex min-h-[36px] items-center rounded-full bg-[var(--primary)] px-3 text-[13px] font-semibold text-white"
+                          : "flex min-h-[36px] items-center rounded-full border border-[var(--border)] bg-white px-3 text-[13px]"
+                      }
+                    >
+                      #{tag}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </Field>
         </form>
         {initial && onDelete && (

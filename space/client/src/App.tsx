@@ -24,7 +24,7 @@ import type {
   SongRow,
 } from "./lib/types";
 import { renumber, todayLocalStr, uid } from "./lib/format";
-import { sortIdeas } from "./lib/ideas";
+import { parseTags, sortIdeas } from "./lib/ideas";
 import {
   buildPastSongGroups,
   buildSongSeed,
@@ -972,6 +972,7 @@ export function App() {
       {(modal?.type === "idea-new" || modal?.type === "idea-edit") && (
         <IdeaSheet
           initial={modal.type === "idea-edit" ? modal.idea : null}
+          existingTags={[...new Set((data.ideas ?? []).flatMap((i) => parseTags(i.tags)))]}
           onClose={() => setModal(null)}
           onSave={(idea) => {
             const current = data.ideas ?? [];

@@ -137,22 +137,28 @@ export function HomeScreen({
         </div>
         {allTags.length > 0 && (
           <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="タグで絞り込み">
-            {["すべて", ...allTags].map((tag) => {
-              const value = tag === "すべて" ? null : tag;
-              const active = tagFilter === value;
+            {[
+              { key: "all", label: "すべて", value: null as string | null },
+              ...allTags.map((t) => ({
+                key: `tag:${t}`,
+                label: `#${t}`,
+                value: t as string | null,
+              })),
+            ].map((chip) => {
+              const active = tagFilter === chip.value;
               return (
                 <button
-                  key={tag}
+                  key={chip.key}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setTagFilter(value)}
+                  onClick={() => setTagFilter(chip.value)}
                   className={
                     active
                       ? "flex min-h-[36px] items-center rounded-full bg-[var(--primary)] px-3 text-[13px] font-semibold text-white"
                       : "flex min-h-[36px] items-center rounded-full border border-[var(--border)] bg-white px-3 text-[13px]"
                   }
                 >
-                  {tag === "すべて" ? "すべて" : `#${tag}`}
+                  {chip.label}
                 </button>
               );
             })}
