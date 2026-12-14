@@ -20,6 +20,7 @@ import type {
 import { fmtMD, fmtYen } from "../lib/format";
 import { Segmented } from "../ui/Segmented";
 import { Fab } from "../ui/Fab";
+import { RoundIconButton } from "../ui/RoundIconButton";
 import { FIXTURE_MODE } from "../fixture";
 
 export function MoneyScreen({
@@ -222,10 +223,22 @@ function SalesSection({
             総売上 ・ {totalQuantity}個販売
           </p>
 
-          <div className="mt-6 flex items-baseline gap-2">
+          <div className="mt-6 flex items-center gap-2">
             <h2 className="text-[13px] font-semibold text-[var(--ink-2)]">商品</h2>
             <span className="text-xs tabular-nums text-[var(--dim)]">
               {products.length}種類
+            </span>
+            {/* fig's ruling (Issue #4): product add lives in the round
+                + beside the 商品 heading (36px face / 44px target),
+                not in a text row at the card's end. */}
+            <span className="ml-auto flex">
+              <RoundIconButton
+                label="商品を追加"
+                disabled={FIXTURE_MODE}
+                onClick={onNewProduct}
+              >
+                <Plus size={18} aria-hidden />
+              </RoundIconButton>
             </span>
           </div>
           <div className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
@@ -260,16 +273,6 @@ function SalesSection({
                 );
               })}
             </ul>
-            <button
-              type="button"
-              aria-label="商品を追加"
-              disabled={FIXTURE_MODE}
-              onClick={onNewProduct}
-              className="flex min-h-[48px] w-full items-center gap-1.5 py-2 text-left text-sm text-[var(--dim)] disabled:opacity-40"
-            >
-              <Plus size={16} aria-hidden />
-              商品を追加
-            </button>
           </div>
 
           <div className="mt-6 flex items-baseline gap-2">
