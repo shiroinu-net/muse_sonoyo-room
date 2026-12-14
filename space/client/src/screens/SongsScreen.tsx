@@ -66,7 +66,9 @@ export function SongsScreen({
     () => buildSongSeed(setlist, all).length > all.length,
     [setlist, all],
   );
-  const isEmpty = all.length === 0;
+  // Emptiness is judged on what can be shown: a master holding only
+  // "Session(river)" displays zero songs and needs the empty state.
+  const isEmpty = visible.length === 0;
 
   return (
     <div className="pt-4">
@@ -138,7 +140,7 @@ export function SongsScreen({
                           aria-label={`${s.title}を上へ`}
                           disabled={idx === 0 || FIXTURE_MODE}
                           onClick={() => onReorder(move(visible, idx, -1))}
-                          className="flex h-9 w-9 items-center justify-center disabled:opacity-25"
+                          className="flex h-11 w-11 items-center justify-center disabled:opacity-25"
                         >
                           <ArrowUp size={16} aria-hidden />
                         </button>
@@ -147,7 +149,7 @@ export function SongsScreen({
                           aria-label={`${s.title}を下へ`}
                           disabled={idx === visible.length - 1 || FIXTURE_MODE}
                           onClick={() => onReorder(move(visible, idx, 1))}
-                          className="flex h-9 w-9 items-center justify-center disabled:opacity-25"
+                          className="flex h-11 w-11 items-center justify-center disabled:opacity-25"
                         >
                           <ArrowDown size={16} aria-hidden />
                         </button>

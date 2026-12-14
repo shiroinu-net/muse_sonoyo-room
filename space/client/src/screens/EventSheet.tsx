@@ -215,7 +215,7 @@ export function EventSheet({
         aria-label={`${label}を上へ`}
         disabled={idx === 0 || FIXTURE_MODE}
         onClick={() => onMove(-1)}
-        className="flex h-9 w-9 items-center justify-center disabled:opacity-25"
+        className="flex h-11 w-11 items-center justify-center disabled:opacity-25"
       >
         <ArrowUp size={16} aria-hidden />
       </button>
@@ -224,7 +224,7 @@ export function EventSheet({
         aria-label={`${label}を下へ`}
         disabled={idx === rows.length - 1 || FIXTURE_MODE}
         onClick={() => onMove(1)}
-        className="flex h-9 w-9 items-center justify-center disabled:opacity-25"
+        className="flex h-11 w-11 items-center justify-center disabled:opacity-25"
       >
         <ArrowDown size={16} aria-hidden />
       </button>
