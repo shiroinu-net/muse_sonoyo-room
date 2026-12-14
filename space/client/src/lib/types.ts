@@ -24,3 +24,5 @@ export const SCHEDULE_KINDS = ["入り", "サウンドチェック", "本番", "
 /** Page-level routes of the rebuilt shell. */
 export type Page = "home" | "lives" | "songs" | "money";
 export type MoneySection = "sales" | "fees";
+
+export type MerchSet = ApiResponse<typeof api, "getMerchSets">["sets"][number];

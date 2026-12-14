@@ -18,11 +18,11 @@ describe("merch variants", () => {
     expect(productVariantKey(" ＡＢＣ ｜ Ｖ１ ")).toBe(productVariantKey("abc｜v1"));
     expect(productVariantKey("シンバルピアス 片耳")).not.toBe(productVariantKey("シンバルピアス｜片耳"));
   });
-  test("fixture totals 15,800 yen / 11 with separate variant and legacy buckets", () => {
+  test("fixture totals 20,800 yen / 13 with separate variant and legacy buckets", () => {
     const { products, sales } = buildFixtureMerchDataset();
     const totals = aggregateSales(sales);
-    expect([...totals.values()].reduce((sum, item) => sum + item.amount, 0)).toBe(15800);
-    expect([...totals.values()].reduce((sum, item) => sum + item.count, 0)).toBe(11);
+    expect([...totals.values()].reduce((sum, item) => sum + item.amount, 0)).toBe(20800);
+    expect([...totals.values()].reduce((sum, item) => sum + item.count, 0)).toBe(13);
     expect(totals.get("シンバルピアス｜片耳")).toEqual({ count: 1, amount: 3000 });
     expect(totals.get("シンバルピアス 片耳")).toEqual({ count: 1, amount: 2000 });
     const spaced = { ...sales[0]!, productName: "シンバルピアス ｜ 片耳", quantity: 2, unitPrice: 3000 };

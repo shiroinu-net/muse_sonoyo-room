@@ -1,10 +1,11 @@
 // Actions for SONOYO セットリスト・進行表.
 //
-// The Google Spreadsheet is the source of truth. This DB holds only:
+// The Google Spreadsheet is the source of truth for sheet data. This DB holds:
 //   - sheet_link:    pointer (id/URL) to the shared spreadsheet
 //   - cache_snapshot: last known sheet contents, for instant rendering
 //   - push_payload:  edits waiting to be written back to the sheet
 //   - sync_state:    human-readable sync status
+//   - merch_set:     independent app-owned set definitions
 //
 // All sheet I/O goes through background agent tasks (ctx.agent.spawnTask)
 // because the Google Sheets connector CLI is agent-only. A task reads or
@@ -425,7 +426,53 @@ function setupInstructions(): string {
   ].join("\n");
 }
 
+export const merchSetSchema = z.object({
+  id: z.string().min(1).max(64),
+  position: z.number().int().min(0).max(100000),
+  name: z.string().min(1).max(60).regex(/^[^［］＃｜#\r\n]+$/),
+  price: z.number().int().min(0).max(100000000),
+  items: z.array(z.object({ productName: z.string().min(1).max(200), qty: z.number().int().min(1).max(99) })).min(1).max(10),
+});
+
+const merchSetsSchema = z.array(merchSetSchema).max(100).refine((sets) =>
+  new Set(sets.map((s) => s.id)).size === sets.length &&
+  new Set(sets.map((s) => s.name.normalize("NFKC").trim())).size === sets.length &&
+  sets.every((s) => s.name.trim() && new Set(s.items.map((i) => i.productName)).size === s.items.length),
+  "セット名または中身が重複しています",
+);
+function setDefinitionValues(sets: z.infer<typeof merchSetsSchema>) {
+  return sets.map((s, position) => ({
+    id: s.id, position, name: s.name, price: s.price,
+    itemsJson: JSON.stringify(s.items), updatedAt: new Date(),
+  }));
+}
+
 export const Actions = {
+  getMerchSets: defineAction({
+    description: "Returns app-owned merchandise sets, independently of spreadsheet sync.",
+    request: z.object({}),
+    response: z.object({ sets: z.array(merchSetSchema).max(100) }),
+    handler: async (ctx) => {
+      const rows = await ctx.db().select().from(schema.merchSet);
+      return { sets: rows.sort((a, b) => a.position - b.position).map((r) => merchSetSchema.parse({ ...r, items: JSON.parse(r.itemsJson) })) };
+    },
+  }),
+  saveMerchSets: defineAction({
+    description: "Atomically replaces app-owned set definitions; does not change sheet sync or sheet contents.",
+    request: z.object({ sets: merchSetsSchema }),
+    response: z.object({ ok: z.literal(true) }),
+    handler: async (ctx, args) => {
+      const db = ctx.db();
+      const remove = db.delete(schema.merchSet);
+      if (args.sets.length) {
+        await db.batch([remove, db.insert(schema.merchSet).values(setDefinitionValues(args.sets))]);
+      } else {
+        await db.batch([remove]);
+      }
+      ctx.invalidateQueries();
+      return { ok: true as const };
+    },
+  }),
   getState: defineAction({
     description:
       "Returns the sheet link, sync status, and the cached setlist/run-sheet dataset (the sheet itself is the source of truth).",
@@ -918,21 +965,28 @@ export const Actions = {
   saveMerchData: defineAction({
     description:
       "Saves an edited merch dataset to the cache and starts a background push that writes it back to the main spreadsheet's merch tabs (products: name/price columns only; the sheet's formula columns are never touched).",
-    request: z.object({ data: merchDatasetSchema }),
+    request: z.object({ data: merchDatasetSchema, sets: merchSetsSchema.optional() }),
     response: okResponse,
     handler: async (ctx, args): Promise<z.infer<typeof okResponse>> => {
       const db = ctx.db<typeof schema>();
       const link = await readMerchLink(db);
       if (!link) throw new Error("スプレッドシートが連携されていません");
-      await writeMerchCache(db, args.data);
+      const now = new Date();
+      const cache = db.insert(schema.merchCache)
+        .values({ id: 1, dataJson: JSON.stringify(args.data), updatedAt: now })
+        .onConflictDoUpdate({ target: schema.merchCache.id, set: { dataJson: JSON.stringify(args.data), updatedAt: now } });
       const payloadJson = JSON.stringify({ data: args.data });
-      await db
-        .insert(schema.merchPushPayload)
-        .values({ id: 1, dataJson: payloadJson, updatedAt: new Date() })
-        .onConflictDoUpdate({
-          target: schema.merchPushPayload.id,
-          set: { dataJson: payloadJson, updatedAt: new Date() },
-        });
+      const payload = db.insert(schema.merchPushPayload)
+        .values({ id: 1, dataJson: payloadJson, updatedAt: now })
+        .onConflictDoUpdate({ target: schema.merchPushPayload.id, set: { dataJson: payloadJson, updatedAt: now } });
+      // Product renames and their app-owned set references commit together.
+      if (args.sets?.length) {
+        await db.batch([cache, payload, db.delete(schema.merchSet), db.insert(schema.merchSet).values(setDefinitionValues(args.sets))]);
+      } else if (args.sets) {
+        await db.batch([cache, payload, db.delete(schema.merchSet)]);
+      } else {
+        await db.batch([cache, payload]);
+      }
       await setMerchSync(db, "pushing", "物販シートへ保存しています…");
       const result = await ctx.agent.spawnTask(
         merchPushInstructions(link.spreadsheetId),

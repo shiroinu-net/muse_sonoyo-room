@@ -228,3 +228,13 @@ Imagery not needed: a working setlist/run-sheet tool for stage use; no visual su
 - このチェックアウトにはmain参照・Git remoteがなく、`.git`も読み取り専用。ブランチ作成の権限昇格が拒否されたため、ブランチ／PR作成とmain比較は未完了。サーバー・DB・同期指示文の無変更はHEADとの差分で確認する。
 - 実行結果：`bun run typecheck` 成功、`bun test client/src/lib/merch.test.ts` 4件／21 assertions成功、独立fixtureプレビューバンドル3ファイル成功、`git diff --check` 成功、`git diff --exit-code HEAD -- space/server space/drizzle` 差分なし。正式な `bun run build` は上記SDKガードにより未成功。
 - スタイル確認：Style 02／機械 FAIL 0・WARN 120・SKIP 0／目視 未確認（390px・desktopともブラウザー起動不可。WARNの画面照合、操作テスト、正式監査は未完了）。
+
+## セット価格（2026-12-14）
+
+- セット定義はアプリ専用 `merch_set` に保存。シート同期・解除で消さない。シートの列・数式・同期契約は変更しない。
+- 販売は中身ごとに販売履歴行を作り、保存済みの商品名を完全一致のまま使用する。単品価格比の最大剰余法で1円単位に配分し、合計はセット価格に一致する。ゼロ価格のみなら均等配分。整数除算はBigIntを使用する。
+- 備考先頭の書式：`［セット：セット名#groupId］`。groupId はbase36の6文字（読取は4〜8文字）。名前では `［ ］ ＃ # ｜` と改行を禁止。表示時は印を外す。
+- 同じ groupId・日付・場所・セット名をまとめる。編集・削除はそのまとまりの行IDに限定し、別日・別場所の同一IDの行に影響しない。壊れた印は単品として扱う。編集では過去の単価・中身を保存し、数量を整数比で拡縮する。
+- 数量は行の数量の最大公約数から推定する。元のセット定義・セット数はシートに記録しないため、全ての構成数量が同じ倍数の販売では元のセット数を一意に復元できない（例：3枚を同単価で売った1セットと1枚を3セットは同じ行になる）。表示は推定値であり、現行定義で過去を書き直さない。ゼロ・不正数量は「数量不明」として数量編集を無効化する。この制限の解消には数量メタデータ追加の別設計が必要。
+- fixture にセット2件と `fx0001` の販売を追加。合計 ¥20,800／品物13個。`?fixture=1&modal=set-new#money`、`?fixture=1&modal=sale-new#money`、`?fixture=1&modal=sale-set:fx0001#money` で検証でき、実データへの通信・書込みはない。
+- レビューで改名時の二重RPCによる部分保存を防ぐため、`saveMerchData` のアプリ向けrequestに任意の `sets` を追加した。商品改名時のみ渡し、cache・pending push・セット定義を1回の原子的 `db.batch` で保存する。シート同期用 `merchDatasetSchema` とpull/push指示の契約は不変。通常のセット編集は独立した `saveMerchSets` を使う。
