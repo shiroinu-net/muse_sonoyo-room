@@ -13,16 +13,24 @@ export function joinProductName(base: string, version: string): string {
   return version.trim() ? `${base.trim()}${VARIANT_SEP}${version.trim()}` : base.trim();
 }
 
-// Keep this identity out of persisted data: Sheets matches the raw names.
+// Normalized identity used ONLY for the save-time duplicate check in
+// SaleForm, so a new product cannot collide with an existing one through
+// width/case/separator-whitespace differences. Never use it for
+// aggregation: Sheets matches the raw stored names exactly, so
+// aggregateSales keys by the stored string itself.
 export function productVariantKey(full: string): string {
   const { base, version } = splitProductName(full);
   return JSON.stringify([base, version].map((s) => s.normalize("NFKC").trim().toLowerCase()));
 }
 
+// Keyed by the exact stored product name, mirroring the sheet formulas'
+// exact-match aggregation. Names written by the app are canonicalized by
+// joinProductName, so they match as-is; hand-edited spelling variants in
+// the sheet stay separate products here too, exactly as on the sheet.
 export function aggregateSales(sales: readonly MerchSaleRow[]) {
   const map = new Map<string, { count: number; amount: number }>();
   for (const sale of sales) {
-    const key = productVariantKey(sale.productName);
+    const key = sale.productName;
     const current = map.get(key) ?? { count: 0, amount: 0 };
     current.count += sale.quantity;
     current.amount += sale.unitPrice * sale.quantity;

@@ -17,7 +17,7 @@ import type {
   MerchState,
   MoneySection,
 } from "../lib/types";
-import { aggregateSales, productVariantKey, splitProductName } from "../lib/merch";
+import { aggregateSales, splitProductName } from "../lib/merch";
 import { fmtMD, fmtYen } from "../lib/format";
 import { Segmented } from "../ui/Segmented";
 import { Fab } from "../ui/Fab";
@@ -235,7 +235,7 @@ function SalesSection({
           <div className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
             <ul>
               {products.map((p) => {
-                const agg = aggregateByName.get(productVariantKey(p.name));
+                const agg = aggregateByName.get(p.name);
                 const { base, version } = splitProductName(p.name);
                 return (
                   <li
