@@ -1,8 +1,7 @@
 // Lives list: events grouped under month headings, newest month
-// first, one white card per month. A row carries the date block,
-// title + venue, and the right meta (setlist items). Fees are not
-// shown here; they live on the event detail and the money screen.
-// The FAB adds a live.
+// first, one white card per month. A row carries only the date
+// block and title + venue — no right-side meta (the setlist item
+// count and the fee both stay off this list). The FAB adds a live.
 
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
@@ -40,14 +39,6 @@ export function LivesScreen({
     return data.events.some((e) => e.date && e.date >= today);
   }, [data.events]);
 
-  const setlistCount = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const r of data.setlist) {
-      map.set(r.eventId, (map.get(r.eventId) ?? 0) + 1);
-    }
-    return map;
-  }, [data.setlist]);
-
   return (
     <div className="pt-4">
       {groups.length > 0 && !hasUpcoming && (
@@ -80,7 +71,6 @@ export function LivesScreen({
               <ul>
                 {g.events.map((ev) => {
                   const parts = dateParts(ev.date);
-                  const count = setlistCount.get(ev.id) ?? 0;
                   return (
                     <li
                       key={ev.id}
@@ -110,11 +100,6 @@ export function LivesScreen({
                             </span>
                           )}
                         </span>
-                        {count > 0 && (
-                          <span className="shrink-0 text-right text-xs tabular-nums leading-relaxed text-[var(--dim)]">
-                            {count}項目
-                          </span>
-                        )}
                         <ChevronRight
                           size={16}
                           aria-hidden
