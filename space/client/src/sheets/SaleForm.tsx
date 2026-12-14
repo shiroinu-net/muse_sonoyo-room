@@ -7,9 +7,10 @@
 // untouched.
 
 import { useMemo, useState } from "react";
-import type { MerchProductRow, MerchSaleRow } from "../lib/types";
+import type { MerchProductRow, MerchSaleRow, MerchSet } from "../lib/types";
 import { fmtYen, todayLocalStr, uid } from "../lib/format";
 import { groupVariants, joinProductName, productVariantKey, splitProductName } from "../lib/merch";
+import { buildSetSaleRows, formatSetMark, newGroupId, parseSetMark, rescaleSetSale, type SetSaleGroup } from "../lib/merchSets";
 import { FIELDS } from "../lib/fields";
 import { BottomSheet, SheetBody } from "../ui/BottomSheet";
 import {
@@ -25,6 +26,9 @@ import {
 
 export function SaleForm({
   initial,
+  sets,
+  initialGroup,
+  existingGroupIds,
   products,
   placeSuggestions,
   onClose,
@@ -33,20 +37,26 @@ export function SaleForm({
   deletePending,
 }: {
   initial: MerchSaleRow | null;
+  sets: MerchSet[];
+  initialGroup?: SetSaleGroup;
+  existingGroupIds: string[];
   products: MerchProductRow[];
   placeSuggestions: string[];
   onClose: () => void;
-  onSave: (sale: MerchSaleRow) => void;
+  onSave: (sale: MerchSaleRow | { setRows: MerchSaleRow[]; groupId: string }) => void;
   onDelete?: () => void;
   deletePending: boolean;
 }) {
+  const [setId, setSetId] = useState("");
+  const selectedSet = sets.find((s) => s.id === setId);
+  const isSet = !!selectedSet || !!initialGroup;
   const init = {
     date: initial?.date ?? todayLocalStr(),
     place: initial?.place ?? "",
     productName: initial?.productName ?? "",
-    unitPrice: initial ? String(initial.unitPrice) : "",
-    quantity: initial ? String(initial.quantity) : "1",
-    notes: initial?.notes ?? "",
+    unitPrice: initialGroup ? String(initialGroup.setQuantity ? initialGroup.amount / initialGroup.setQuantity : initialGroup.amount) : initial ? String(initial.unitPrice) : "",
+    quantity: initialGroup ? String(initialGroup.setQuantity ?? 1) : initial ? String(initial.quantity) : "1",
+    notes: initialGroup ? parseSetMark(initialGroup.rows[0]!.notes)?.rest ?? "" : initial?.notes ?? "",
   };
   const [date, setDate] = useState(init.date);
   const [place, setPlace] = useState(init.place);
@@ -59,8 +69,8 @@ export function SaleForm({
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   const dirty =
-    JSON.stringify({ date, place, productName, unitPrice, quantity, notes, base }) !==
-    JSON.stringify({ ...init, base: splitProductName(init.productName).base });
+    JSON.stringify({ date, place, productName, unitPrice, quantity, notes, base, setId }) !==
+    JSON.stringify({ ...init, base: splitProductName(init.productName).base, setId: "" });
   const requestClose = () => {
     if (dirty) setConfirmingDiscard(true);
     else onClose();
@@ -78,12 +88,27 @@ export function SaleForm({
       setError("日付を入力してください");
       return;
     }
-    if (!productName.trim()) {
+    if (!isSet && !productName.trim()) {
       setError(base && hasVersions ? "バージョンを選んでください" : "商品を選んでください");
       return;
     }
     if (!quantityValid) {
       setError("数量は1以上の整数で入力してください");
+      return;
+    }
+    if (isSet) {
+      try {
+        if (initialGroup) {
+          const rows = initialGroup.setQuantity == null ? initialGroup.rows : rescaleSetSale(initialGroup.rows, initialGroup.setQuantity, quantityNum);
+          const setRows = rows.map((r) => ({ ...r, date, place: place.trim(), notes: formatSetMark(initialGroup.setName, initialGroup.groupId) + notes.trim() }));
+          if (setRows.some((r) => r.notes.length > 2000)) throw new Error("備考が長すぎます");
+          onSave({ setRows, groupId: initialGroup.groupId });
+        } else if (selectedSet) {
+          if (!unitPrice.trim()) throw new Error("セット価格を入力してください");
+          const groupId = newGroupId(existingGroupIds);
+          onSave({ setRows: buildSetSaleRows({ set: selectedSet, products, price: Number(unitPrice), quantity: quantityNum, date, place: place.trim(), notes: notes.trim(), groupId }), groupId });
+        }
+      } catch (e) { setError(e instanceof Error ? e.message : "保存できませんでした"); }
       return;
     }
     onSave({
@@ -162,12 +187,18 @@ export function SaleForm({
             </datalist>
           </Field>
           <Field label="商品">
-            {productGroups.size > 0 ? (
+            {initialGroup ? <p className="truncate text-[15px] font-semibold">{initialGroup.setName}</p> : productGroups.size > 0 || sets.length > 0 ? (
               <select
                 aria-label="商品"
-                value={base}
+                value={setId ? `set:${setId}` : base ? `product:${base}` : ""}
                 onChange={(e) => {
-                  const nextBase = e.target.value;
+                  const nextValue = e.target.value;
+                  const nextBase = nextValue.startsWith("set:") ? nextValue : nextValue.slice("product:".length);
+                  if (nextBase.startsWith("set:")) {
+                    const next = sets.find((s) => s.id === nextBase.slice(4));
+                    setSetId(next?.id ?? ""); setBase(""); setProductName(""); setUnitPrice(next ? String(next.price) : ""); setError(null); return;
+                  }
+                  setSetId("");
                   setBase(nextBase);
                   const nextVariants = productGroups.get(nextBase) ?? [];
                   const unversioned = nextVariants.find((p) => !splitProductName(p.name).version);
@@ -181,10 +212,11 @@ export function SaleForm({
               >
                 <option value="">選んでください</option>
                 {[...productGroups.keys()].map((n) => (
-                  <option key={n} value={n}>
+                  <option key={n} value={`product:${n}`}>
                     {n}
                   </option>
                 ))}
+                <optgroup label="セット">{sets.map((s) => { const missing = s.items.some((i) => !products.some((p) => p.name === i.productName)); return <option key={s.id} value={`set:${s.id}`} disabled={missing}>{s.name}{missing ? "（商品が見つかりません）" : ""}</option>; })}</optgroup>
               </select>
             ) : (
               <input
@@ -197,7 +229,8 @@ export function SaleForm({
               />
             )}
           </Field>
-          {hasVersions && (
+          {isSet && <div className="text-sm text-[var(--dim)]">{initialGroup ? [...new Set(initialGroup.rows.map((r) => r.productName))].map((name) => <p key={name}>{name.replace("｜", " ")}</p>) : selectedSet?.items.map((i) => <p key={i.productName}>{i.productName.replace("｜", " ")} ×{i.qty}</p>)}</div>}
+          {!isSet && hasVersions && (
             <Field label="バージョン">
               <select
                 aria-label="バージョン"
@@ -217,17 +250,20 @@ export function SaleForm({
             </Field>
           )}
           {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
+          {initialGroup && <p className="text-xs text-[var(--dim)]">数量は販売行からの推定です。構成数によって実際のセット数と異なる場合があります。</p>}
+          {initialGroup && initialGroup.setQuantity == null && <p className="text-sm text-[var(--dim)]">数量不明（数量は変更できません）</p>}
           <div className="grid grid-cols-2 gap-3">
-            <Field label="単価">
-              <YenInput
-                ariaLabel="単価（円）"
+            <Field label={isSet ? "セット価格" : "単価"}>
+              {initialGroup ? <p className="py-3 text-base tabular-nums">{fmtYen(Number(unitPrice))}（変更不可）</p> : <YenInput
+                ariaLabel={isSet ? "セット価格（円）" : "単価（円）"}
                 fieldProps={{ ...FIELDS.saveMerchData.data.sales.unitPrice }}
                 value={unitPrice}
                 onChange={setUnitPrice}
-              />
+              />}
             </Field>
-            <Field label="数量">
+            <Field label={initialGroup ? "数量（推定）" : "数量"}>
               <input
+                disabled={!!initialGroup && initialGroup.setQuantity == null}
                 aria-label="数量"
                 {...FIELDS.saveMerchData.data.sales.quantity}
                 value={quantity}
@@ -240,7 +276,7 @@ export function SaleForm({
           </div>
           <p className="flex items-baseline justify-between text-[15px]">
             <span className="text-[13px] font-medium text-[var(--dim)]">金額</span>
-            <span className="font-bold tabular-nums">{fmtYen(amount)}</span>
+            <span className="font-bold tabular-nums">{fmtYen(initialGroup?.setQuantity == null && initialGroup ? initialGroup.amount : amount)}</span>
           </p>
           <Field label="備考" optional>
             <input
@@ -274,6 +310,7 @@ export function ProductForm({
   initial,
   products,
   sales,
+  usedBySets = [],
   onClose,
   onSave,
   onDelete,
@@ -282,6 +319,7 @@ export function ProductForm({
   initial: MerchProductRow | null;
   products: MerchProductRow[];
   sales: MerchSaleRow[];
+  usedBySets?: string[];
   onClose: () => void;
   onSave: (product: MerchProductRow, options: { renameSalesFrom?: string }) => void;
   onDelete?: () => void;
@@ -303,7 +341,7 @@ export function ProductForm({
   const [error, setError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
-  const dirty = JSON.stringify({ base: name, version, price }) !== JSON.stringify(init) || (nameChanged && matchingSales > 0 && !renameSales);
+  const dirty = JSON.stringify({ base: name, version, price }) !== JSON.stringify(init) || (nameChanged && (matchingSales > 0 || usedBySets.length > 0) && !renameSales);
   const requestClose = () => {
     if (dirty) setConfirmingDiscard(true);
     else onClose();
@@ -330,7 +368,7 @@ export function ProductForm({
       position: initial?.position ?? 0,
       name: fullName,
       price: Math.max(0, Math.round(Number(price) || 0)),
-    }, { renameSalesFrom: nameChanged && renameSales && matchingSales > 0 ? initial.name : undefined });
+    }, { renameSalesFrom: nameChanged && renameSales && (matchingSales > 0 || usedBySets.length > 0) ? initial.name : undefined });
   };
 
   return (
@@ -374,10 +412,10 @@ export function ProductForm({
               className={inputCls}
             />
           </Field>
-          {nameChanged && matchingSales > 0 && (
+          {nameChanged && (matchingSales > 0 || usedBySets.length > 0) && (
             <label className="flex min-h-11 items-center gap-2 text-[13px] text-[var(--dim)]">
               <input type="checkbox" checked={renameSales} onChange={(e) => setRenameSales(e.target.checked)} />
-              販売履歴の{matchingSales}件も新しい名前にそろえる
+              販売履歴の{matchingSales}件・セット定義も新しい名前にそろえる
             </label>
           )}
           {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
@@ -395,7 +433,7 @@ export function ProductForm({
             <DeleteSection
               note="商品リストから削除（販売履歴は残ります）"
               confirmTitle={`「${initial.name || "（無題）"}」を削除しますか？`}
-              confirmBody="商品リストからだけ削除されます。販売履歴は残ります。"
+              confirmBody={`商品リストからだけ削除されます。販売履歴は残ります。${usedBySets.length ? ` セット「${usedBySets.join("」「")}」で使われています。削除するとこのセットを販売できなくなります。` : ""}`}
               confirmLabel="削除する"
               onDelete={onDelete}
               pending={deletePending}

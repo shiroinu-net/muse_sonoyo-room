@@ -18,6 +18,13 @@
 // slides the rest of the way out and closes. Anything less snaps
 // back. Taps on header buttons never start a drag, and the backdrop
 // tap / Escape / × close paths are unchanged.
+//
+// One catch: a form's onClose may not close at all — a dirty form
+// answers with its 破棄しますか strip instead. The slide-out must not
+// commit blindly: after asking to close, the sheet checks whether it
+// is still mounted a beat later, and if the close was intercepted it
+// snaps back into place (with the confirmation strip now visible)
+// instead of staying half-retracted off-screen with a dead backdrop.
 
 import {
   useEffect,
@@ -86,6 +93,18 @@ export function BottomSheet({
     y: number;
   } | null>(null);
   const closingRef = useRef(false);
+  // Timers of an in-flight drag-close; cleared on unmount so a sheet
+  // that really closed never fires its recovery snap-back.
+  const timersRef = useRef<number[]>([]);
+  const later = (fn: () => void, ms: number) => {
+    timersRef.current.push(window.setTimeout(fn, ms));
+  };
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
 
   const startDrag = (source: DragSource, y: number) => {
     if (closingRef.current) return;
@@ -124,7 +143,16 @@ export function BottomSheet({
       // Slide the rest of the way out, then close for real.
       closingRef.current = true;
       setDragY(window.innerHeight);
-      window.setTimeout(() => onCloseRef.current(), 190);
+      later(() => onCloseRef.current(), 190);
+      // If the sheet is still mounted after the close request, the
+      // close was intercepted (a dirty form showing its discard
+      // confirmation): restore the sheet so the confirmation is
+      // reachable instead of leaving the sheet retracted off-screen.
+      later(() => {
+        if (!closingRef.current) return;
+        closingRef.current = false;
+        setDragY(0);
+      }, 450);
     } else {
       setDragY(0);
     }
@@ -209,6 +237,9 @@ export function BottomSheet({
     onPointerMove: onHeaderPointerMove,
     onPointerUp: onHeaderPointerEnd,
     onPointerCancel: onHeaderPointerEnd,
+    // If capture is lost without an up/cancel (system gesture, shell
+    // takeover), still settle the drag — never freeze mid-retraction.
+    onLostPointerCapture: onHeaderPointerEnd,
   };
 
   return (
