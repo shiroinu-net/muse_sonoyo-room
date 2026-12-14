@@ -234,7 +234,9 @@ export function EventSheet({
   return (
     <>
       <BottomSheet title={event.title || "ライブ"} hero={false} top={16} onClose={onClose}>
-        <SheetBody>
+        {/* This sheet carries a FAB (add item / add schedule row), so
+            the body needs the taller N0-4 bottom clearance. */}
+        <SheetBody fab>
           <div className="px-4 pt-2">
             {/* Header */}
             <div className="flex items-center gap-1">

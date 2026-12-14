@@ -7,7 +7,9 @@
 //   gray handle; the caller renders its own header inside.
 // Content scrolls under the fixed header; the bottom padding keeps
 // the last field / save column clear of Muse's bottom bar
-// (82px + safe-area, N0-3).
+// (82px + safe-area, N0-3). A sheet that carries its own FAB needs
+// the taller clearance (168px + safe-area, N0-4) so the FAB cannot
+// cover the last row — pass `fab` to SheetBody there.
 
 import { useEffect, type ReactNode } from "react";
 import { ChevronLeft, X } from "lucide-react";
@@ -119,19 +121,25 @@ export function BottomSheet({
   );
 }
 
-/** Scrollable sheet body with the Muse-bar clearance baked in. */
+/** Scrollable sheet body with the Muse-bar clearance baked in.
+ * `fab` raises the clearance to the N0-4 amount for sheets whose own
+ * FAB floats over the body's bottom-right corner. */
 export function SheetBody({
   children,
   className = "",
+  fab = false,
 }: {
   children: ReactNode;
   className?: string;
+  fab?: boolean;
 }) {
   return (
     <div
       className={`min-h-0 flex-1 overflow-y-auto ${className}`}
       style={{
-        paddingBottom: "calc(82px + env(safe-area-inset-bottom, 0px))",
+        paddingBottom: fab
+          ? "calc(168px + env(safe-area-inset-bottom, 0px))"
+          : "calc(82px + env(safe-area-inset-bottom, 0px))",
       }}
     >
       {children}
