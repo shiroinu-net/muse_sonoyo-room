@@ -1,12 +1,13 @@
 // Lives list: events grouped under month headings, newest month
 // first, one white card per month. A row carries the date block,
-// title + venue, and the right meta (setlist items / fee). The FAB
-// adds a live.
+// title + venue, and the right meta (setlist items). Fees are not
+// shown here; they live on the event detail and the money screen.
+// The FAB adds a live.
 
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import type { Dataset, EventRow } from "../lib/types";
-import { dateParts, fmtMonthHeading, fmtYen, todayLocalStr } from "../lib/format";
+import { dateParts, fmtMonthHeading, todayLocalStr } from "../lib/format";
 import { Fab } from "../ui/Fab";
 
 export function LivesScreen({
@@ -109,12 +110,11 @@ export function LivesScreen({
                             </span>
                           )}
                         </span>
-                        <span className="shrink-0 text-right text-xs tabular-nums leading-relaxed text-[var(--dim)]">
-                          {count > 0 && <span className="block">{count}項目</span>}
-                          {ev.feeRecorded && ev.feeAmount > 0 && (
-                            <span className="block">{fmtYen(ev.feeAmount)}</span>
-                          )}
-                        </span>
+                        {count > 0 && (
+                          <span className="shrink-0 text-right text-xs tabular-nums leading-relaxed text-[var(--dim)]">
+                            {count}項目
+                          </span>
+                        )}
                         <ChevronRight
                           size={16}
                           aria-hidden
