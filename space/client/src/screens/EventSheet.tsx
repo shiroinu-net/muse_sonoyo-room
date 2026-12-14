@@ -167,6 +167,14 @@ export function EventSheet({
     });
   }, [setlistRows, event.startTime]);
 
+  // Row numbers: MC rows carry no number (Saori's rule); the other
+  // rows are numbered sequentially with MC skipped, so the numbers
+  // read as the running order of the performed items.
+  const setlistNumbers = useMemo(() => {
+    let n = 0;
+    return setlistRows.map((row) => (row.kind === "MC" ? null : ++n));
+  }, [setlistRows]);
+
   // Schedule display starts (pinned time wins, else accumulated).
   const scheduleDisplay = useMemo(() => {
     let cursor: string | null = null;
@@ -435,9 +443,13 @@ export function EventSheet({
                             className="border-b border-[var(--border)] last:border-b-0"
                           >
                             <div className="grid min-h-[56px] grid-cols-[24px_40px_1fr_auto] items-center gap-2 py-1.5">
-                              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--surface-warm)] text-xs font-semibold tabular-nums text-[var(--ink-2)]">
-                                {idx + 1}
-                              </span>
+                              {setlistNumbers[idx] != null ? (
+                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--surface-warm)] text-xs font-semibold tabular-nums text-[var(--ink-2)]">
+                                  {setlistNumbers[idx]}
+                                </span>
+                              ) : (
+                                <span aria-hidden className="h-6 w-6" />
+                              )}
                               <span className="text-xs tabular-nums text-[var(--dim)]">
                                 {setlistStarts[idx] ?? ""}
                               </span>
