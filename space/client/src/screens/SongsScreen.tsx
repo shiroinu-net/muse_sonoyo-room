@@ -27,7 +27,11 @@ function move(rows: SongRow[], idx: number, dir: -1 | 1): SongRow[] {
 }
 
 export function songMeta(s: SongRow): string {
+  // fig's ruling (Issue #4): the version, when present, leads the
+  // sub-line — 「3分版 ・ 3分 ・ Em ・ ♩=100」. Empty version shows
+  // nothing.
   return [
+    s.version,
     s.durationMin > 0 && `${s.durationMin}分`,
     s.key,
     s.tempo && `♩=${s.tempo.replace(/^♩=?\s*/, "")}`,
