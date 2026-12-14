@@ -1,0 +1,9 @@
+app.db*
+node_modules/
+.bun-cache/
+dist/
+dist-cvm/
+.space-build*/
+.harness/
+*.tsbuildinfo*
+audits/

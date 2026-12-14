@@ -1,0 +1,8 @@
+{
+  "entry": "client/dist/index.html",
+  "managedCronJobs": [],
+  "name": "SONOYO部屋",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "sonoyo-setutorisuto-jin-xing-biao"
+}
