@@ -1,6 +1,7 @@
 // Primary-action FAB (N0-3): bottom right, always above Muse's own
-// bottom bar — bottom: calc(82px + safe-area). Section screens only;
-// the home screen has none.
+// bottom bar — right edge on the page margin (16px), bottom:
+// calc(82px + safe-area). Section screens only; the home screen
+// has none.
 
 import { Plus } from "lucide-react";
 

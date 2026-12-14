@@ -167,9 +167,8 @@ export function EventSheet({
     });
   }, [setlistRows, event.startTime]);
 
-  // Row numbers: MC rows carry no number (Saori's rule); the other
-  // rows are numbered sequentially with MC skipped, so the numbers
-  // read as the running order of the performed items.
+  // Row numbers: MC rows get no number and don't consume one —
+  // the count advances only over the other rows.
   const setlistNumbers = useMemo(() => {
     let n = 0;
     return setlistRows.map((row) => (row.kind === "MC" ? null : ++n));
