@@ -507,9 +507,19 @@ export function App() {
           <p className="py-16 text-center text-sm text-[var(--dim)]">読み込み中…</p>
         )}
         {stateQuery.error && (
-          <p className="py-16 text-center text-sm text-[var(--danger)]">
-            読み込めませんでした。時間をおいて開き直してください。
-          </p>
+          <div className="py-16 text-center">
+            <p className="text-sm text-[var(--danger)]">
+              読み込めませんでした。時間をおいて開き直してください。
+            </p>
+            <button
+              type="button"
+              onClick={() => stateQuery.refetch()}
+              disabled={stateQuery.isFetching}
+              className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-[var(--primary)] px-5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              再試行
+            </button>
+          </div>
         )}
 
         {state && !state.linked && (
