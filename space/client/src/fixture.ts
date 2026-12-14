@@ -414,25 +414,27 @@ const FIXTURE_STATE: StateResponse = {
   pushPending: false,
 };
 
-// Merch fixture: mirrors the merch tabs of the real main sheet (4
-// products, 5 sales) so the page's history-derived totals can be
+// Merch fixture: mixed versioned/unversioned/legacy names (5
+// products, 6 sales) so the page's history-derived totals can be
 // checked against known numbers — 総売上 ¥15,800 / 総販売数 11.
-const FIXTURE_PRODUCTS: Array<Omit<MerchProductRow, "id" | "position">> = [
+export const FIXTURE_PRODUCTS: Array<Omit<MerchProductRow, "id" | "position">> = [
   { name: "ステッカー", price: 300 },
   { name: "シンバルキーホルダー", price: 2000 },
+  { name: "シンバルピアス｜片耳", price: 3000 },
+  { name: "シンバルピアス｜両耳", price: 5000 },
   { name: "シンバルピアス 片耳", price: 3000 },
-  { name: "シンバルピアス 両耳", price: 5000 },
 ];
 
-const FIXTURE_SALES: Array<Omit<MerchSaleRow, "id" | "position">> = [
+export const FIXTURE_SALES: Array<Omit<MerchSaleRow, "id" | "position">> = [
   { date: "2026-10-30", place: "Shimmer", productName: "ステッカー", unitPrice: 300, quantity: 1, notes: "" },
-  { date: "2026-10-30", place: "Shimmer", productName: "シンバルキーホルダー", unitPrice: 2000, quantity: 3, notes: "" },
-  { date: "2026-10-30", place: "Shimmer", productName: "シンバルピアス 両耳", unitPrice: 5000, quantity: 1, notes: "" },
+  { date: "2026-10-30", place: "Shimmer", productName: "シンバルキーホルダー", unitPrice: 2000, quantity: 2, notes: "" },
+  { date: "2026-10-30", place: "Shimmer", productName: "シンバルピアス｜両耳", unitPrice: 5000, quantity: 1, notes: "" },
   { date: "2026-11-07", place: "Sound Pit vol.2", productName: "ステッカー", unitPrice: 300, quantity: 5, notes: "マグマカイロ付き" },
-  { date: "2026-12-12", place: "", productName: "シンバルピアス 片耳", unitPrice: 3000, quantity: 1, notes: "" },
+  { date: "2026-12-12", place: "", productName: "シンバルピアス｜片耳", unitPrice: 3000, quantity: 1, notes: "" },
+  { date: "2026-10-30", place: "Shimmer", productName: "シンバルピアス 片耳", unitPrice: 2000, quantity: 1, notes: "旧形式・割引" },
 ];
 
-function buildFixtureMerchDataset(): MerchDataset {
+export function buildFixtureMerchDataset(): MerchDataset {
   return {
     products: FIXTURE_PRODUCTS.map((p, i) => ({
       ...p,

@@ -203,3 +203,28 @@ Imagery not needed: a working setlist/run-sheet tool for stage use; no visual su
 
 ## Primary color correction (2026-12-14, supersedes the copper note above)
 - The copper #b87333 was never a user-specified color (it entered in an earlier restyle), so the "SONOYO theme color = copper" decision in the entry above is withdrawn. --primary is now the Style 02 canonical default theme (indigo-lemon) primary #4F46E5; every marker that referenced var(--primary) (selected main/sub tab underlines, TODAY, stage NOW, selected-event bar) follows automatically. No copper remains anywhere in the UI. All other tokens and radii from the alignment entry above are unchanged.
+
+## 物販の商品バリエーション（2026-12-14）
+
+- シート構造は維持し、商品リストの商品名と販売履歴の商品名に `商品名｜バージョン` を保存する。バージョンは任意。商品フォームで区切り文字を組み立て、各入力内の `｜` と紛らわしい半角 `|` を拒否する。組み合わせはNFKC・trim・小文字化したキーで重複を防ぎ、保存名全体は既存スキーマどおり200文字以内。列・行・ヘッダー、商品リストC/Dの数式とF1:G2、サーバー・DB・同期処理は変更しない。
+- 比較：独立バージョン列では既存の完全一致数式が商品名だけを参照し、同名商品の重複集計を防ぐには数式変更が必要になる。商品名に含める方式なら既存数式のままバリエーション別に計算できるため採用。アプリのみで集計する方式は直接シートを見る場合の集計と分離するため採用しない。
+- 表示は商品名と補足行を分け、補足行は「片耳 ・ ¥3,000 ・ 1個」。販売入力は商品名を選んでから、その商品にバージョンがある場合だけバージョンを選ぶ。「（なし）」も同じ商品名に実在するときに表示する。商品変更時には前のバージョンと価格を破棄し、選んだバリエーションの価格を入れる。
+- 既存の「シンバルピアス 片耳」等は自動移行せず、バージョンなしの独立商品として維持する。移行する場合は商品編集で商品名「シンバルピアス」・バージョン「片耳」に変更し、既定オンの「販売履歴のN件も新しい名前にそろえる」を確認して保存する。同名バリエーションが既にある場合は重複エラーになるため、既存の移行先商品を作成する前に移行する。改名は旧名と**完全一致**する履歴だけが対象で、商品と履歴を1回のsaveMerchで保存する。キャンセル・破棄ではデータを変更しない。チェックを外した場合の旧履歴は旧名のまま残る。
+- シートの数式は保存文字列の完全一致、アプリの集計・重複判定は区切り前後の空白、NFKC・大小文字差を吸収するキーを使用する。新規作成・明示的改名はtrim済みの共通文字列を商品と履歴に保存し、販売選択では商品リストにある**元の文字列そのもの**を保存する。価格のみの商品編集・備考のみの販売編集では取り込んだ文字列を保持する。手作業で既に異なる綴りや空白の履歴が作られている場合、アプリとシートの集計差は自動修復しない。この既存不整合は利用者がシート上で照合する必要がある。
+- Fixtureはバージョンあり2行・なし2行・旧形式1行と、それぞれの販売を含む6履歴。旧形式1件を割引単価¥2,000にすることで総額¥15,800／11個を維持する。旧形式の商品名と履歴名は完全一致させ、表示用に「（旧形式）」を商品名へ付加しない。`?fixture=1#money`、`?fixture=1&modal=sale-new#money`、`?fixture=1&modal=product-edit:3#money` はメモリ内APIだけを使い、本番APIや実シートへの書き込みは行わない。
+
+### レビュー後の反映手順
+
+1. `feat/merch-variants` で型チェック・単体テスト・ビルド・390px/desktopの監査を実行し、muse_sonoyo-roomへPRを作る。独立レビューで数式整合・改名・選択状態・dirty判定を確認してからマージする。
+2. 本番スナップショット `~/workspace/ts-spaces/sonoyo-setutorisuto-jin-xing-biao/` と差分を取り、本番固有の変更を消さないことを確認する。実データと認証情報をコミットしない。
+3. マージ後に正式な `artifact.edit` のビルド・反映経路を使う。SDKのビルドガードや生成済みバンドルは書き換えない。
+4. 監査経路でfixtureの物販一覧・販売追加・商品編集を390pxとdesktopで撮影し、phone_width_space_check → space_style_checkの順に照合する。
+5. 実データでは「物販シートから読み込む」の読み取りだけを実行し、自動移行されていないことを確認する。書き込みテストはfixtureのみ。本番データの移行はSaoriの画面操作時だけ行う。
+
+### この作業環境での検証制限
+
+- `bun run build` はサーバーバンドルまで成功し、クライアントはSDKの「artifact.edit経由のみ」のガードで停止する。正式なartifactツールはこのセッションに提供されていない。ガードは維持したまま、ローカルfixture用の独立プレビューバンドルを `/tmp/sonoyo-merch-preview` に作成できたが、本番ビルド成功・公開とは扱わない。
+- 390pxキャプチャは未取得。ローカルサーバーはsandboxの `listen EPERM`、Chromiumは「Hatch WebGL domain policy is required for browser startup」で起動できない。権限昇格もapproval request failedで拒否された。正式なブラウザー経路での操作・目視監査をマージ前に完了すること。
+- このチェックアウトにはmain参照・Git remoteがなく、`.git`も読み取り専用。ブランチ作成の権限昇格が拒否されたため、ブランチ／PR作成とmain比較は未完了。サーバー・DB・同期指示文の無変更はHEADとの差分で確認する。
+- 実行結果：`bun run typecheck` 成功、`bun test client/src/lib/merch.test.ts` 4件／21 assertions成功、独立fixtureプレビューバンドル3ファイル成功、`git diff --check` 成功、`git diff --exit-code HEAD -- space/server space/drizzle` 差分なし。正式な `bun run build` は上記SDKガードにより未成功。
+- スタイル確認：Style 02／機械 FAIL 0・WARN 120・SKIP 0／目視 未確認（390px・desktopともブラウザー起動不可。WARNの画面照合、操作テスト、正式監査は未完了）。
