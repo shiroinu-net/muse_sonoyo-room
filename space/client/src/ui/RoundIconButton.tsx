@@ -10,31 +10,39 @@ export function RoundIconButton({
   onClick,
   disabled,
   tone = "warm",
+  active,
+  pressed,
   children,
 }: {
   label: string;
   onClick?: () => void;
   disabled?: boolean;
   tone?: "warm" | "white" | "plain";
+  /** Toggle-on face (reorder mode): primary fill, white icon. */
+  active?: boolean;
+  pressed?: boolean;
   children: ReactNode;
 }) {
-  const face =
-    tone === "plain"
+  const face = active
+    ? "bg-[var(--primary)] text-white"
+    : tone === "plain"
       ? ""
       : tone === "white"
         ? "bg-white"
         : "bg-[var(--surface-warm)]";
+  const color = active ? "" : "text-[var(--text)]";
   return (
     <button
       type="button"
       aria-label={label}
+      aria-pressed={pressed}
       onClick={onClick}
       disabled={disabled}
       className="flex h-11 w-11 shrink-0 items-center justify-center disabled:opacity-40"
     >
       <span
         aria-hidden
-        className={`flex h-9 w-9 items-center justify-center rounded-full text-[var(--text)] ${face}`}
+        className={`flex h-9 w-9 items-center justify-center rounded-full ${color} ${face}`}
       >
         {children}
       </span>

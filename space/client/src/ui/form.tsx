@@ -1,100 +1,84 @@
-// Form primitives shared by every editor sheet. Input styling is the
-// DESIGN.md form spec: 48px tall, 1px --input-border border, 8px
-// radius, 16px text (16px also stops iOS Safari's focus zoom).
+// Form primitives shared by every editor sheet. Behavior is ported
+// from the previous UI (discard strip, auto-growing textarea, string
+// minutes input); styling follows the DESIGN.md form spec: 48px
+// inputs, 1px --input-border border, 8px radius, 16px text (16px also
+// stops iOS Safari's focus zoom).
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 export const inputCls =
-  "h-12 w-full rounded-lg border border-[var(--input-border)] bg-white px-3 text-base text-[var(--text)] outline-none focus:border-[var(--primary)] disabled:opacity-50";
+  "h-12 w-full appearance-none rounded-lg border border-[var(--input-border)] bg-white px-3 text-left text-base text-[var(--text)] outline-none focus:border-[var(--primary)] disabled:opacity-50 [&::-webkit-date-and-time-value]:text-left";
 
-/** Focus rings: green for start, blue for open/door, red for end. */
-export function timeColorCls(kind: "start" | "door" | "end"): string {
-  const base = "h-12 w-full rounded-lg border bg-white px-3 text-base text-[var(--text)] outline-none disabled:opacity-50";
-  if (kind === "start") return `${base} border-[#3f9d63]`;
-  if (kind === "door") return `${base} border-[#3a6fd8]`;
-  return `${base} border-[#d86a5a]`;
+/** Time/date inputs read dim while empty, body color once set. */
+export function timeColorCls(value: string): string {
+  return value ? "text-[var(--text)]" : "text-[var(--dim)]";
 }
 
 export const selectStyle: React.CSSProperties = {
-  appearance: "none",
-  WebkitAppearance: "none",
   backgroundImage:
-    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2373737d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%2371717a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
   backgroundRepeat: "no-repeat",
   backgroundPosition: "right 12px center",
-  backgroundSize: "16px 16px",
   paddingRight: "40px",
 };
 
-/** Scroll a field that just gained focus into the middle of the
- * sheet's scroll area, after the on-screen keyboard has settled. */
-export function scrollFieldIntoView(el: HTMLElement | null) {
-  if (!el) return;
-  window.setTimeout(() => {
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, 260);
+/** Scroll a just-focused field to the middle of its scroll area. */
+export function scrollFieldIntoView(e: React.FocusEvent<HTMLElement>) {
+  e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
 export function Field({
   label,
+  optional,
   children,
 }: {
   label: string;
+  optional?: boolean;
   children: ReactNode;
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[13px] font-semibold">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-semibold">
+        {label}
+        {optional && (
+          <span className="ml-1 font-normal text-[var(--dim)]">任意</span>
+        )}
+      </span>
       {children}
     </label>
   );
 }
 
-/** Number input with a 分 suffix, right-aligned, for row durations.
- * Focusing selects the whole value so typing replaces it. */
+/** Numeric input with the native spinner removed; the unit sits
+ * inside the field's right edge. Value is a string (forms keep the
+ * raw text and parse on save), as in the previous UI. */
 export function MinutesInput({
   value,
   onChange,
   ariaLabel,
+  fieldProps,
   disabled,
 }: {
-  value: number;
-  onChange: (n: number) => void;
+  value: string;
+  onChange: (value: string) => void;
   ariaLabel: string;
+  fieldProps?: React.InputHTMLAttributes<HTMLInputElement>;
   disabled?: boolean;
 }) {
-  const [text, setText] = useState(String(value));
-  const focusedRef = useRef(false);
-  useEffect(() => {
-    if (!focusedRef.current) setText(String(value));
-  }, [value]);
-  const commit = (t: string) => {
-    const n = Number(t);
-    onChange(Number.isFinite(n) && n >= 0 ? n : 0);
-  };
   return (
-    <div className="relative">
+    <span className="relative block">
       <input
-        type="number"
-        inputMode="numeric"
-        min={0}
         aria-label={ariaLabel}
-        value={text}
+        {...fieldProps}
+        step={0.5}
+        value={value}
         disabled={disabled}
-        onFocus={(e) => {
-          focusedRef.current = true;
-          e.currentTarget.select();
-        }}
-        onChange={(e) => {
-          setText(e.target.value);
-          commit(e.target.value);
-        }}
-        onBlur={() => {
-          focusedRef.current = false;
-          setText(String(value));
-        }}
-        className={`${inputCls} pr-7 text-right`}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={scrollFieldIntoView}
+        inputMode="numeric"
+        placeholder="例：5"
+        className={`${inputCls} no-spinner pr-9`}
       />
       <span
         aria-hidden
@@ -102,128 +86,121 @@ export function MinutesInput({
       >
         分
       </span>
-    </div>
+    </span>
   );
 }
 
-/** Number input with a ¥ suffix (mirrors the song minutes input). */
+/** Yen amount input (fee / price forms): empty string while unset;
+ * the 円 unit sits inside the field's right edge, mirroring
+ * MinutesInput. */
 export function YenInput({
   value,
   onChange,
   ariaLabel,
-  disabled,
+  fieldProps,
 }: {
-  value: number;
-  onChange: (n: number) => void;
+  value: string;
+  onChange: (value: string) => void;
   ariaLabel: string;
-  disabled?: boolean;
+  fieldProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }) {
-  const [text, setText] = useState(value > 0 ? String(value) : "");
-  const focusedRef = useRef(false);
-  useEffect(() => {
-    if (!focusedRef.current) setText(value > 0 ? String(value) : "");
-  }, [value]);
-  const commit = (t: string) => {
-    const n = Number(t);
-    onChange(Number.isFinite(n) && n >= 0 ? Math.round(n) : 0);
-  };
   return (
-    <div className="relative">
+    <span className="relative block">
       <input
-        type="number"
-        inputMode="numeric"
-        min={0}
         aria-label={ariaLabel}
-        value={text}
-        disabled={disabled}
-        placeholder="0"
-        onFocus={(e) => {
-          focusedRef.current = true;
-          e.currentTarget.select();
-        }}
-        onChange={(e) => {
-          setText(e.target.value);
-          commit(e.target.value);
-        }}
-        onBlur={() => {
-          focusedRef.current = false;
-          setText(value > 0 ? String(value) : "");
-        }}
-        className={`${inputCls} pr-7 text-right`}
+        {...fieldProps}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={scrollFieldIntoView}
+        inputMode="numeric"
+        placeholder="例：30000"
+        className={`${inputCls} no-spinner pr-9`}
       />
       <span
         aria-hidden
         className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[var(--dim)]"
       >
-        ¥
+        円
       </span>
-    </div>
+    </span>
   );
 }
 
-/** Textarea that grows with its content: initial height follows the
- * mock's per-field heights, then it follows the input up to a cap. */
+/** Textarea that grows with its content (field-sizing where
+ * supported, scrollHeight fallback elsewhere), no resize handle. */
 export function AutoTextarea({
   value,
   onChange,
-  placeholder,
-  ariaLabel,
-  initialRows = 4,
-  minHeightPx,
+  minHeight = 68,
+  ...rest
 }: {
   value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  ariaLabel?: string;
-  initialRows?: number;
-  minHeightPx?: number;
-}) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
+  onChange: (value: string) => void;
+  minHeight?: number;
+} & Omit<
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+  "value" | "onChange"
+>) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  const resize = () => {
     const el = ref.current;
     if (!el) return;
+    if (
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("field-sizing", "content")
+    ) {
+      return;
+    }
     el.style.height = "auto";
-    const next = Math.min(el.scrollHeight, 360);
-    el.style.height = `${Math.max(next, minHeightPx ?? 0)}px`;
-  }, [value, minHeightPx]);
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  };
+  useEffect(() => {
+    resize();
+    // Run once on open only; later resizes happen in onChange.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <textarea
       ref={ref}
-      aria-label={ariaLabel}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      rows={initialRows}
-      onFocus={(e) => scrollFieldIntoView(e.currentTarget)}
-      className="w-full resize-none overflow-hidden rounded-lg border border-[var(--input-border)] bg-white px-3 py-3 text-base leading-relaxed text-[var(--text)] outline-none focus:border-[var(--primary)]"
-      style={minHeightPx ? { minHeight: minHeightPx } : undefined}
+      onChange={(e) => {
+        onChange(e.target.value);
+        resize();
+      }}
+      onFocus={scrollFieldIntoView}
+      style={{ minHeight, maxHeight: 200 }}
+      className="w-full resize-none overflow-y-auto rounded-lg border border-[var(--input-border)] bg-white px-3 pb-3 pt-2.5 text-base leading-relaxed text-[var(--text)] outline-none focus:border-[var(--primary)] [field-sizing:content]"
+      {...rest}
     />
   );
 }
 
-/** Thin strip under the header shown while a sheet has unsaved
- * changes: saving is one tap away on the same strip. */
+/** Shown under the header when the user tries to leave a form with
+ * unsaved changes; leaving only proceeds after an explicit discard. */
 export function DiscardStrip({
-  saving,
-  onSave,
-  saveLabel,
+  onDiscard,
+  onResume,
 }: {
-  saving: boolean;
-  onSave: () => void;
-  saveLabel: string;
+  onDiscard: () => void;
+  onResume: () => void;
 }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[#fff7e8] px-3 py-2">
-      <span className="min-w-0 flex-1 text-xs text-[#8a6d1f]">
-        未保存の変更があるよ（自動でシートに保存される）
-      </span>
+    <div className="flex shrink-0 items-center gap-1 bg-[var(--surface-warm)] px-4 py-1">
+      <span className="min-w-0 flex-1 text-sm">未保存の変更があります</span>
       <button
         type="button"
-        disabled={saving}
-        onClick={onSave}
-        className="flex h-11 shrink-0 items-center rounded-full bg-[var(--primary)] px-4 text-sm font-bold text-white disabled:opacity-60"
+        onClick={onDiscard}
+        className="flex h-11 shrink-0 items-center px-2 text-sm font-bold text-[var(--danger)]"
       >
-        {saving ? "保存中…" : saveLabel}
+        破棄する
+      </button>
+      <button
+        type="button"
+        onClick={onResume}
+        className="flex h-11 shrink-0 items-center px-2 text-sm font-medium"
+      >
+        編集に戻る
       </button>
     </div>
   );
@@ -249,7 +226,7 @@ export function DeleteSection({
 }) {
   const [confirming, setConfirming] = useState(false);
   return (
-    <div className="mt-6 flex items-center gap-3 border-t border-[var(--border)] px-4 pb-2 pt-4">
+    <div className="mt-6 flex items-center gap-3 border-t border-[var(--border)] pt-4">
       <p className="flex-1 text-[13px] leading-relaxed text-[var(--dim)]">{note}</p>
       <button
         type="button"
