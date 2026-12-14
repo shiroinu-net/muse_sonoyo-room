@@ -17,6 +17,7 @@ import type {
   MerchState,
   MoneySection,
 } from "../lib/types";
+import { aggregateSales, splitProductName } from "../lib/merch";
 import { fmtMD, fmtYen } from "../lib/format";
 import { Segmented } from "../ui/Segmented";
 import { Fab } from "../ui/Fab";
@@ -107,16 +108,7 @@ function SalesSection({
       [...(data?.products ?? [])].sort((a, b) => a.position - b.position),
     [data?.products],
   );
-  const aggregateByName = useMemo(() => {
-    const map = new Map<string, { count: number; amount: number }>();
-    for (const s of data?.sales ?? []) {
-      const cur = map.get(s.productName) ?? { count: 0, amount: 0 };
-      cur.count += s.quantity;
-      cur.amount += s.unitPrice * s.quantity;
-      map.set(s.productName, cur);
-    }
-    return map;
-  }, [data?.sales]);
+  const aggregateByName = useMemo(() => aggregateSales(data?.sales ?? []), [data?.sales]);
   const totalAmount = (data?.sales ?? []).reduce(
     (s, r) => s + r.unitPrice * r.quantity,
     0,
@@ -234,7 +226,6 @@ function SalesSection({
             <span className="ml-auto flex">
               <RoundIconButton
                 label="商品を追加"
-                disabled={FIXTURE_MODE}
                 onClick={onNewProduct}
               >
                 <Plus size={18} aria-hidden />
@@ -245,6 +236,7 @@ function SalesSection({
             <ul>
               {products.map((p) => {
                 const agg = aggregateByName.get(p.name);
+                const { base, version } = splitProductName(p.name);
                 return (
                   <li
                     key={p.id}
@@ -252,17 +244,16 @@ function SalesSection({
                   >
                     <button
                       type="button"
-                      aria-label={`${p.name}を編集`}
-                      disabled={FIXTURE_MODE}
+                      aria-label={`${[base, version].filter(Boolean).join(" ")}を編集`}
                       onClick={() => onEditProduct(p)}
                       className="flex min-h-[52px] w-full items-center gap-2 py-2 text-left disabled:opacity-100"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-semibold">
-                          {p.name || "（無題）"}
+                          {base || "（無題）"}
                         </span>
-                        <span className="mt-0.5 block text-xs tabular-nums text-[var(--dim)]">
-                          {fmtYen(p.price)} ・ {agg?.count ?? 0}個
+                        <span className="mt-0.5 block truncate text-xs tabular-nums text-[var(--dim)]">
+                          {[version, fmtYen(p.price), `${agg?.count ?? 0}個`].filter(Boolean).join(" ・ ")}
                         </span>
                       </span>
                       <span className="shrink-0 text-[15px] font-semibold tabular-nums">
@@ -313,13 +304,15 @@ function SalesSection({
                       <li key={s.id}>
                         <button
                           type="button"
-                          aria-label={`${s.productName}の販売を編集`}
-                          disabled={FIXTURE_MODE}
+                          aria-label={`${Object.values(splitProductName(s.productName)).filter(Boolean).join(" ")}の販売を編集`}
                           onClick={() => onEditSale(s)}
-                          className="flex min-h-[36px] w-full items-center gap-2 py-1 text-left disabled:opacity-100"
+                          className="flex min-h-[44px] w-full items-center gap-2 py-1 text-left disabled:opacity-100"
                         >
                           <span className="min-w-0 flex-1 truncate text-[13px]">
-                            {s.productName || "（商品名なし）"}
+                            {splitProductName(s.productName).base || "（商品名なし）"}
+                            {splitProductName(s.productName).version && (
+                              <span className="text-[var(--dim)]"> ・ {splitProductName(s.productName).version}</span>
+                            )}
                             {s.quantity > 1 && ` ×${s.quantity}`}
                             {s.notes && (
                               <span className="text-[var(--dim)]">

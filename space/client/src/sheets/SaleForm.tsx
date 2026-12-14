@@ -9,6 +9,7 @@
 import { useMemo, useState } from "react";
 import type { MerchProductRow, MerchSaleRow } from "../lib/types";
 import { fmtYen, todayLocalStr, uid } from "../lib/format";
+import { groupVariants, joinProductName, productVariantKey, splitProductName } from "../lib/merch";
 import { FIELDS } from "../lib/fields";
 import { BottomSheet, SheetBody } from "../ui/BottomSheet";
 import {
@@ -50,6 +51,7 @@ export function SaleForm({
   const [date, setDate] = useState(init.date);
   const [place, setPlace] = useState(init.place);
   const [productName, setProductName] = useState(init.productName);
+  const [base, setBase] = useState(splitProductName(init.productName).base);
   const [unitPrice, setUnitPrice] = useState(init.unitPrice);
   const [quantity, setQuantity] = useState(init.quantity);
   const [notes, setNotes] = useState(init.notes);
@@ -57,8 +59,8 @@ export function SaleForm({
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   const dirty =
-    JSON.stringify({ date, place, productName, unitPrice, quantity, notes }) !==
-    JSON.stringify(init);
+    JSON.stringify({ date, place, productName, unitPrice, quantity, notes, base }) !==
+    JSON.stringify({ ...init, base: splitProductName(init.productName).base });
   const requestClose = () => {
     if (dirty) setConfirmingDiscard(true);
     else onClose();
@@ -77,7 +79,7 @@ export function SaleForm({
       return;
     }
     if (!productName.trim()) {
-      setError("商品を選んでください");
+      setError(base && hasVersions ? "バージョンを選んでください" : "商品を選んでください");
       return;
     }
     if (!quantityValid) {
@@ -89,7 +91,7 @@ export function SaleForm({
       position: initial?.position ?? 0,
       date,
       place: place.trim(),
-      productName: productName.trim(),
+      productName,
       unitPrice: Math.max(0, Math.round(Number(unitPrice) || 0)),
       quantity: quantityNum,
       notes: notes.trim(),
@@ -97,13 +99,21 @@ export function SaleForm({
   };
   // The current name stays selectable even if the product was renamed
   // or removed from the product list after this sale was recorded.
-  const productOptions = useMemo(() => {
-    const names = products.map((p) => p.name);
-    if (init.productName && !names.includes(init.productName)) {
-      return [init.productName, ...names];
+  const productGroups = useMemo(() => {
+    const options = [...products];
+    if (initial && !options.some((p) => p.name === initial.productName)) {
+      options.unshift({ id: "sale-original", position: -1, name: initial.productName, price: initial.unitPrice });
     }
-    return names;
-  }, [products, init.productName]);
+    return groupVariants(options);
+  }, [products, initial]);
+  const variants = productGroups.get(base) ?? [];
+  const hasVersions = variants.some((p) => splitProductName(p.name).version !== "");
+  const chooseProduct = (name: string) => {
+    setProductName(name);
+    const product = variants.find((p) => p.name === name);
+    if (product) setUnitPrice(String(product.price));
+    setError(null);
+  };
 
   return (
     <BottomSheet
@@ -152,22 +162,25 @@ export function SaleForm({
             </datalist>
           </Field>
           <Field label="商品">
-            {products.length > 0 ? (
+            {productGroups.size > 0 ? (
               <select
                 aria-label="商品"
-                value={productName}
+                value={base}
                 onChange={(e) => {
-                  const name = e.target.value;
-                  setProductName(name);
-                  const p = products.find((x) => x.name === name);
-                  if (p) setUnitPrice(String(p.price));
+                  const nextBase = e.target.value;
+                  setBase(nextBase);
+                  const nextVariants = productGroups.get(nextBase) ?? [];
+                  const unversioned = nextVariants.find((p) => !splitProductName(p.name).version);
+                  setProductName(unversioned?.name ?? "");
+                  setUnitPrice(unversioned ? String(unversioned.price) : "");
+                  setError(null);
                 }}
                 onFocus={scrollFieldIntoView}
                 className={inputCls}
                 style={selectStyle}
               >
                 <option value="">選んでください</option>
-                {productOptions.map((n) => (
+                {[...productGroups.keys()].map((n) => (
                   <option key={n} value={n}>
                     {n}
                   </option>
@@ -178,12 +191,31 @@ export function SaleForm({
                 aria-label="商品名"
                 {...FIELDS.saveMerchData.data.sales.productName}
                 value={productName}
-                onChange={(e) => setProductName(e.target.value)}
+                onChange={(e) => { setProductName(e.target.value); setBase(e.target.value); }}
                 onFocus={scrollFieldIntoView}
                 className={inputCls}
               />
             )}
           </Field>
+          {hasVersions && (
+            <Field label="バージョン">
+              <select
+                aria-label="バージョン"
+                value={productName}
+                onChange={(e) => chooseProduct(e.target.value)}
+                onFocus={scrollFieldIntoView}
+                className={inputCls}
+                style={selectStyle}
+              >
+                <option value="">選んでください</option>
+                {variants.map((p) => (
+                  <option key={p.id} value={p.name}>
+                    {splitProductName(p.name).version || "（なし）"}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
           <div className="grid grid-cols-2 gap-3">
             <Field label="単価">
@@ -240,27 +272,38 @@ export function SaleForm({
 
 export function ProductForm({
   initial,
+  products,
+  sales,
   onClose,
   onSave,
   onDelete,
   deletePending,
 }: {
   initial: MerchProductRow | null;
+  products: MerchProductRow[];
+  sales: MerchSaleRow[];
   onClose: () => void;
-  onSave: (product: MerchProductRow) => void;
+  onSave: (product: MerchProductRow, options: { renameSalesFrom?: string }) => void;
   onDelete?: () => void;
   deletePending: boolean;
 }) {
   const init = {
-    name: initial?.name ?? "",
+    ...splitProductName(initial?.name ?? ""),
     price: initial ? String(initial.price) : "",
   };
-  const [name, setName] = useState(init.name);
+  const [name, setName] = useState(init.base);
+  const [version, setVersion] = useState(init.version);
+  const [renameSales, setRenameSales] = useState(true);
+  // A price-only edit must not normalize an imported name.
+  const fullName = name === init.base && version === init.version && initial
+    ? initial.name : joinProductName(name, version);
+  const matchingSales = initial ? sales.filter((s) => s.productName === initial.name).length : 0;
+  const nameChanged = initial != null && fullName !== initial.name;
   const [price, setPrice] = useState(init.price);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
-  const dirty = JSON.stringify({ name, price }) !== JSON.stringify(init);
+  const dirty = JSON.stringify({ base: name, version, price }) !== JSON.stringify(init) || (nameChanged && matchingSales > 0 && !renameSales);
   const requestClose = () => {
     if (dirty) setConfirmingDiscard(true);
     else onClose();
@@ -270,12 +313,24 @@ export function ProductForm({
       setError("商品名を入力してください");
       return;
     }
+    if (/[｜|]/.test(name) || /[｜|]/.test(version)) {
+      setError("商品名・バージョンに ｜ や | は使えません");
+      return;
+    }
+    if (fullName.length > 200) {
+      setError("商品名とバージョンは合わせて200文字以内で入力してください");
+      return;
+    }
+    if (products.some((p) => p.id !== initial?.id && productVariantKey(p.name) === productVariantKey(fullName))) {
+      setError("同じ商品名とバージョンの商品がすでにあります");
+      return;
+    }
     onSave({
       id: initial?.id ?? uid("mp"),
       position: initial?.position ?? 0,
-      name: name.trim(),
+      name: fullName,
       price: Math.max(0, Math.round(Number(price) || 0)),
-    });
+    }, { renameSalesFrom: nameChanged && renameSales && matchingSales > 0 ? initial.name : undefined });
   };
 
   return (
@@ -308,6 +363,23 @@ export function ProductForm({
               className={inputCls}
             />
           </Field>
+          <Field label="バージョン" optional>
+            <input
+              aria-label="バージョン"
+              placeholder="例：片耳"
+              maxLength={200}
+              value={version}
+              onChange={(e) => setVersion(e.target.value)}
+              onFocus={scrollFieldIntoView}
+              className={inputCls}
+            />
+          </Field>
+          {nameChanged && matchingSales > 0 && (
+            <label className="flex min-h-11 items-center gap-2 text-[13px] text-[var(--dim)]">
+              <input type="checkbox" checked={renameSales} onChange={(e) => setRenameSales(e.target.checked)} />
+              販売履歴の{matchingSales}件も新しい名前にそろえる
+            </label>
+          )}
           {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
           <Field label="価格">
             <YenInput

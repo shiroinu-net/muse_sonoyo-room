@@ -24,6 +24,7 @@ import type {
   SongRow,
 } from "./lib/types";
 import { renumber, todayLocalStr, uid } from "./lib/format";
+import { renameProductSales } from "./lib/merch";
 import { parseTags, sortIdeas } from "./lib/ideas";
 import {
   buildPastSongGroups,
@@ -343,6 +344,23 @@ export function App() {
   });
   const merchState = merchQuery.data;
   const merchData: MerchDataset = merchState?.data ?? { products: [], sales: [] };
+  const merchFixtureApplied = useRef(false);
+  useEffect(() => {
+    if (!FIXTURE_MODE || merchFixtureApplied.current || !merchState?.data) return;
+    merchFixtureApplied.current = true;
+    const modalName = FIXTURE_VIEW.modal;
+    if (modalName === "sale-new" || FIXTURE_VIEW.sale === "new") {
+      setPage("money");
+      setModal({ type: "sale-new" });
+    } else if (modalName?.startsWith("product-edit:")) {
+      const position = Number(modalName.slice("product-edit:".length));
+      const product = merchState.data.products.find((p) => p.position === position);
+      if (product) {
+        setPage("money");
+        setModal({ type: "product-edit", product });
+      }
+    }
+  }, [merchState?.data]);
   const invalidateMerch = () =>
     queryClient.invalidateQueries({ queryKey: merchQueryKey });
   const merchSaveMut = useMutation({
@@ -1010,10 +1028,13 @@ export function App() {
       {(modal?.type === "product-new" || modal?.type === "product-edit") && (
         <ProductForm
           initial={modal.type === "product-edit" ? modal.product : null}
+          products={merchData.products}
+          sales={merchData.sales}
           onClose={() => setModal(null)}
-          onSave={(product) => {
+          onSave={(product, options) => {
             saveMerch({
               ...merchData,
+              sales: renameProductSales(merchData.sales, options.renameSalesFrom, product.name),
               products: merchData.products.some((p) => p.id === product.id)
                 ? merchData.products.map((p) => (p.id === product.id ? product : p))
                 : [...merchData.products, product],
