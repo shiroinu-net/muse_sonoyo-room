@@ -36,7 +36,7 @@ export const SONG_HEADERS = [
   "duration_min", "gear_notes", "notes",
 ];
 export const IDEA_HEADERS = [
-  "id", "position", "title", "body", "updated_at", "tags",
+  "id", "title", "detail", "tags", "created_at", "updated_at",
 ];
 
 const eventRow = z.object({
@@ -91,15 +91,20 @@ const songRow = z.object({
 });
 const ideaRow = z.object({
   id: z.string().min(1).max(64),
-  position: z.number().int().min(0).max(100000),
   title: z.string().max(200),
-  body: z.string().max(5000),
-  // ISO timestamp string, stored in the sheet as-is (updated_at column).
-  updatedAt: z.string().max(40),
-  // Comma-separated tag list, stored as-is in the tags column.
+  // Free-form detail text (the pre-rebuild schema called this `body`).
+  // Defaulted so rows written under the old schema still parse; the
+  // body→detail upgrade happens in upgradeIdeaRows before parsing.
+  detail: z.string().max(5000).default(""),
+  // Space-separated tag list, stored as-is in the tags column.
   // Defaulted so datasets/sheets written before the tags column existed
   // still parse (no tags).
   tags: z.string().max(500).default(""),
+  // ISO timestamp strings, stored in the sheet as-is. createdAt is
+  // defaulted for the same legacy reason (old rows only had
+  // updated_at; upgradeIdeaRows fills createdAt from it).
+  createdAt: z.string().max(40).default(""),
+  updatedAt: z.string().max(40).default(""),
 });
 // `songs` is the song master (one record per version of a song). It is
 // optional on purpose: datasets written before the master existed have no
@@ -160,6 +165,7 @@ async function readCacheDataset(db: Db): Promise<Dataset | null> {
   const cache = rows[0] ?? null;
   if (!cache) return null;
   const raw: unknown = JSON.parse(cache.dataJson);
+  upgradeIdeaRows(raw);
   // Legacy upgrade: caches written before the feeRecorded flag existed
   // have no such key on their events. A fee the user already entered
   // under the old build (amount > 0 or a status chosen) IS a record —
@@ -198,6 +204,28 @@ function withRecordedFees(data: Dataset): Dataset {
   };
 }
 
+// Legacy ideas upgrade, applied to raw (pre-zod) dataset JSON read
+// from the cache or from a stored push payload: rows written under
+// the old idea schema ({position, title, body, updated_at}) get their
+// `body` text moved to `detail` and their `createdAt` filled from
+// `updatedAt`, so no detail text is lost when the new schema parses
+// them. Rows already in the new shape are left untouched.
+function upgradeIdeaRows(raw: unknown): void {
+  if (raw == null || typeof raw !== "object" || !("ideas" in raw)) return;
+  const ideas = (raw as { ideas: unknown }).ideas;
+  if (!Array.isArray(ideas)) return;
+  for (const idea of ideas) {
+    if (idea == null || typeof idea !== "object") continue;
+    const o = idea as Record<string, unknown>;
+    if (!("detail" in o) && typeof o.body === "string") {
+      o.detail = o.body;
+    }
+    if (!("createdAt" in o)) {
+      o.createdAt = typeof o.updatedAt === "string" ? o.updatedAt : "";
+    }
+  }
+}
+
 function pullInstructions(spreadsheetId: string): string {
   return [
     `Googleスプレッドシート（ID: ${spreadsheetId}）の内容を読み取り、SONOYOアプリのキャッシュへ反映するタスクです。`,
@@ -221,7 +249,8 @@ function pullInstructions(spreadsheetId: string): string {
     `${TAB_SETLIST}: ${SETLIST_HEADERS.join(",")} → {id,eventId,position,kind,title,key,tempo,durationMin,gearNotes,notes}`,
     `${TAB_SCHEDULE}: ${SCHEDULE_HEADERS.join(",")} → {id,eventId,position,time,label,durationMin,notes}`,
     `${TAB_SONGS}: ${SONG_HEADERS.join(",")} → {id,position,title,version,key,tempo,durationMin,gearNotes,notes}`,
-    `${TAB_IDEAS}: ${IDEA_HEADERS.join(",")} → {id,position,title,body,updatedAt,tags}`,
+    `${TAB_IDEAS}: ${IDEA_HEADERS.join(",")} → {id,title,detail,tags,createdAt,updatedAt}`,
+    `【ideas の旧ヘッダー対応】ideas タブのヘッダーが旧形式（id, position, title, body, updated_at, tags）の場合は、列名で対応付けてください: body の値を detail とし、created_at 列が無いので createdAt は updated_at の値にしてください。position は捨ててください。tags は文字列のまま（スペース区切り）です。`,
     `読み取り時の注意: 行の末尾の空セルは省略されて返ります。不足分は空文字で補ってください。position と durationMin は数値に変換し、変換できなければ 0 にしてください。feeAmount は数値に変換してください（「¥」やカンマが含まれていたら取り除いてから変換し、変換できなければ 0）。fee_status 列が無い・空の場合は feeStatus は空文字です（＝未定）。feeRecorded は fee_recorded セルの値が TRUE または 1 のとき true、それ以外は false です。ただし fee_recorded 列自体が無いシート（列追加前のシート）では、fee_amount が 0 より大きい行、または fee_status が空でない行を feeRecorded: true としてください（既存のギャラ記入を記録として引き継ぐため）。updated_at は文字列のまま updatedAt としてください（空なら空文字）。tags 列が無いシート（列追加前のシート）では tags は空文字です。それ以外はすべて文字列です。id が空の行は捨ててください。タブが空（values なし）の場合は空配列です。`,
     `変換した {events, setlist, schedule, songs, ideas} を、この後に案内されるコールバックアクションの引数 data としてそのまま渡してください（移行・新設が成功した場合も songs と ideas を含めてください）。失敗した場合は reportSyncError アクションを message 付きで呼んでください。`,
   ].join("\n");
@@ -236,7 +265,7 @@ function pushInstructions(spreadsheetId: string): string {
     `${TAB_SETLIST} ヘッダー: ${JSON.stringify(SETLIST_HEADERS)} / 行: [id,eventId,position,kind,title,key,tempo,durationMin,gearNotes,notes]（position と durationMin は数値）`,
     `${TAB_SCHEDULE} ヘッダー: ${JSON.stringify(SCHEDULE_HEADERS)} / 行: [id,eventId,position,time,label,durationMin,notes]（position と durationMin は数値）`,
     `${TAB_SONGS} ヘッダー: ${JSON.stringify(SONG_HEADERS)} / 行: [id,position,title,version,key,tempo,durationMin,gearNotes,notes]（position と durationMin は数値）`,
-    `${TAB_IDEAS} ヘッダー: ${JSON.stringify(IDEA_HEADERS)} / 行: [id,position,title,body,updatedAt,tags]（position は数値、updatedAt と tags は文字列のまま）`,
+    `${TAB_IDEAS} ヘッダー: ${JSON.stringify(IDEA_HEADERS)} / 行: [id,title,detail,tags,createdAt,updatedAt]（すべて文字列のまま）`,
     `【重要】${TAB_SONGS} タブへ書き込むのは includeSongs が true の場合だけです。includeSongs が false の場合、data.songs が含まれていても songs タブには一切触らないでください（タブを作ったり、空にしたり、書き換えたりしない）。`,
     `includeSongs が true で songs タブがまだ無い場合は、spreadsheets batchUpdate の addSheet でタブを作ってから書き込んでください。`,
     `【重要】${TAB_IDEAS} タブへ書き込むのは includeIdeas が true の場合だけです。includeIdeas が false の場合、data.ideas が含まれていても ideas タブには一切触らないでください（タブを作ったり、空にしたり、書き換えたりしない）。`,
@@ -670,6 +699,15 @@ export const Actions = {
       let includeIdeas = false;
       if (row) {
         const raw: unknown = JSON.parse(row.dataJson);
+        // Payloads stored by a pre-rebuild client carry old-schema
+        // idea rows; upgrade them in place (on the wrapper or on the
+        // bare dataset) so their detail text survives the write-back.
+        upgradeIdeaRows(raw);
+        upgradeIdeaRows(
+          raw != null && typeof raw === "object" && "data" in raw
+            ? (raw as { data: unknown }).data
+            : null,
+        );
         // Current payloads are wrapped as { data, includeSongs,
         // includeIdeas }; payloads written before the song master are
         // bare datasets (their songs, if any, came from a client that

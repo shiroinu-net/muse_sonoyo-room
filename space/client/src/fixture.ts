@@ -14,14 +14,15 @@
 // can see it. Probes are only ever read inside fixture mode.
 //
 // View-state params (fixture mode only) select the exact display state for
-// a capture: `&tab=run|list`, `&stage=N` (1-based stage position),
-// `&modal=edit:N|sched:N|event|new|copy` ("copy" = the add form prefilled
-// from a past song), `&picker=1|versions` (past-song picker, optionally
-// drilled into the first multi-version song), `&sort=1` (reorder mode),
-// `&memo=1` (event memo expanded), `&fee=picker|new|edit` (ギャラ flow,
-// with the #fees hash), `&idea=new|edit` (idea form, with the #ideas
-// hash), `&tag=<name>` (ideas page pre-filtered by that tag, with the
-// #ideas hash). They never affect production mode or the API.
+// a capture. The rebuilt UI is driven by `&screen=<name>`:
+// home / lives / event / schedule / songs / song-edit / sales / fees /
+// idea-new / idea-edit / menu — it selects the section, opens the
+// event sheet (event = setlist tab, schedule = 進行表 tab), and opens
+// the matching editor sheet on load. Older params from the previous UI
+// (`&tab=`, `&modal=`, `&fee=`, `&idea=`, …) are still parsed for
+// compatibility but the rebuilt screens only read `screen`, `tag`
+// (home ideas pre-filtered by that tag) and `sort` (song reorder mode).
+// They never affect production mode or the API.
 
 import type { ActionClient, ApiResponse } from "@hatch/space-sdk/client";
 import type { Actions } from "../../server/src/actions";
@@ -67,6 +68,8 @@ export const FIXTURE_PROBES: ReadonlySet<ProbeName> = (() => {
 })();
 
 export interface FixtureView {
+  /** Raw `screen` param: which rebuilt screen/sheet to open on load. */
+  screen: string | null;
   tab: "setlist" | "schedule" | null;
   /** 1-based stage position, or null. */
   stage: number | null;
@@ -97,6 +100,7 @@ export interface FixtureView {
 
 export const FIXTURE_VIEW: FixtureView = (() => {
   const view: FixtureView = {
+    screen: null,
     tab: null,
     stage: null,
     modal: null,
@@ -110,6 +114,7 @@ export const FIXTURE_VIEW: FixtureView = (() => {
     sale: null,
   };
   if (!FIXTURE_MODE || !QUERY) return view;
+  view.screen = QUERY.get("screen");
   const tab = QUERY.get("tab");
   if (tab === "run" || tab === "schedule") view.tab = "schedule";
   if (tab === "list" || tab === "setlist") view.tab = "setlist";
@@ -154,25 +159,43 @@ const SONG = (
   notes = "",
 ): SetlistSeed => ({ kind: "曲", title, key, tempo, durationMin, gearNotes, notes });
 
-// The upcoming event carries a full setlist (7 songs + MC + impro + link +
-// break) so the phone-height fit and the non-song rows can be verified. MC
-// and break rows intentionally repeat their kind as the title (the old
-// "MC MC" duplication case) and the MC row's memo first line is what should
-// show. The インプロ and 繋ぎ rows carry real titles on purpose: their kind
-// labels are wider than the 28px number column, so this is the regression
-// case for the label overlapping the title.
+// The upcoming event's setlist mirrors the design mock's (インプロ 3分 /
+// 曲 / River インプロ 7分 / 曲 / マテリアル系 インプロ 8分 / 曲 / MC 2分 /
+// 曲 = 42分, 曲4・インプロ3・MC1) so the event sheet capture lines up
+// with the mock screen. The MC row repeats its kind as the title (the
+// old "MC MC" duplication case) and its memo's first line is what the
+// sub-line shows. インプロ rows carry real titles on purpose.
 const NEXT_SETLIST: SetlistSeed[] = [
+  {
+    kind: "インプロ",
+    title: "",
+    key: "",
+    tempo: "",
+    durationMin: 3,
+    gearNotes: "",
+    notes: "",
+  },
   SONG("ダミー曲1", "Am", "92", 5, "Vib: ハードマレット、Syn: パッド系"),
-  SONG("ダミー曲2", "G", "120", 5, "HandSonic メイン、ルーパー併用"),
   {
     kind: "インプロ",
     title: "River",
     key: "",
     tempo: "",
-    durationMin: 4,
+    durationMin: 7,
     gearNotes: "",
     notes: "",
   },
+  SONG("ダミー曲2", "G", "120", 6, "HandSonic メイン、ルーパー併用"),
+  {
+    kind: "インプロ",
+    title: "マテリアル系",
+    key: "",
+    tempo: "",
+    durationMin: 8,
+    gearNotes: "",
+    notes: "",
+  },
+  SONG("ダミー曲3", "Dm", "76", 6, "reface CP: ローズ系、ディレイ長め"),
   {
     kind: "MC",
     title: "MC",
@@ -182,29 +205,7 @@ const NEXT_SETLIST: SetlistSeed[] = [
     gearNotes: "",
     notes: "メンバー紹介と次回ライブの告知\n物販の案内もここで",
   },
-  SONG("ダミー曲3", "Dm", "76", 6, "reface CP: ローズ系、ディレイ長め"),
-  {
-    kind: "繋ぎ",
-    title: "マテリアル系",
-    key: "",
-    tempo: "",
-    durationMin: 3,
-    gearNotes: "",
-    notes: "",
-  },
-  SONG("ダミー曲4", "C", "104", 4),
-  {
-    kind: "休憩",
-    title: "休憩",
-    key: "",
-    tempo: "",
-    durationMin: 10,
-    gearNotes: "",
-    notes: "",
-  },
-  SONG("ダミー曲5", "Em", "88", 5, "", "照明は暗めから入る"),
-  SONG("ダミー曲6", "A", "132", 5),
-  SONG("ダミー曲7（アンコール）", "D", "96", 4),
+  SONG("ダミー曲4", "C", "104", 5),
 ];
 
 const PAST_SETLIST: SetlistSeed[] = [
@@ -246,22 +247,20 @@ function fixtureSetlist(eventId: string, tag: string): SetlistRow[] {
 }
 
 function fixtureSchedule(eventId: string, tag: string): ScheduleRow[] {
-  // The upcoming event's run sheet has one mid-list pinned start time
-  // (15:15 soundcheck) that differs from the accumulated start (15:00),
-  // so the "指定" second line can be verified in its shown state.
+  // The upcoming event's run sheet mirrors the design mock's 進行表
+  // (14:30 入り → 17:45 ゲストB, SONOYO rows carry SONOYO in the label
+  // so the 出番 highlight shows). Start times after the first are
+  // accumulated from durations, like the real sheet data.
   const rows: Array<Omit<ScheduleRow, "id" | "eventId" | "position">> =
     tag === "next"
       ? [
-          { time: "13:00", label: "入り・セッティング", durationMin: 60, notes: "" },
-          { time: "", label: "搬入・セッティング確認", durationMin: 60, notes: "" },
-          {
-            time: "15:15",
-            label: "サウンドチェック",
-            durationMin: 15,
-            notes: "返しのバランスを先に確認\nハウリング注意",
-          },
+          { time: "14:30", label: "入り", durationMin: 45, notes: "14:30ごろ入りOK" },
+          { time: "", label: "SONOYO サウンドチェック", durationMin: 15, notes: "" },
           { time: "", label: "客入れ", durationMin: 30, notes: "" },
-          { time: "", label: "本番", durationMin: 45, notes: "" },
+          { time: "", label: "SONOYO", durationMin: 45, notes: "" },
+          { time: "", label: "転換", durationMin: 15, notes: "" },
+          { time: "", label: "ゲストA", durationMin: 45, notes: "" },
+          { time: "", label: "ゲストB", durationMin: 75, notes: "19:00頃まで" },
         ]
       : [
           { time: "13:00", label: "入り・セッティング", durationMin: 60, notes: "" },
@@ -277,11 +276,14 @@ function fixtureSchedule(eventId: string, tag: string): ScheduleRow[] {
 }
 
 // Song master fixture: the setlists' songs as master records, Session in
-// two versions (3分版 / 5分版), ダミー曲2 in two key versions, and one
-// master-only song that no event has played yet.
+// two versions (3分版 / 5分版), ダミー曲2 in two key versions, one
+// master-only song that no event has played yet, and a "Session(river)"
+// record — the song list must never show it (DESIGN.md), so its absence
+// from captures verifies the exclusion filter.
 const FIXTURE_SONGS: Array<Omit<SongRow, "id" | "position">> = [
   { title: "Session", version: "3分版", key: "Em", tempo: "100", durationMin: 3, gearNotes: "HandSonic のみ", notes: "" },
   { title: "Session", version: "5分版", key: "Em", tempo: "100", durationMin: 5, gearNotes: "HandSonic + ルーパー", notes: "後半で展開する" },
+  { title: "Session(river)", version: "", key: "", tempo: "", durationMin: 0, gearNotes: "", notes: "" },
   { title: "ダミー曲1", version: "", key: "Am", tempo: "92", durationMin: 5, gearNotes: "Vib: ハードマレット、Syn: パッド系", notes: "" },
   { title: "ダミー曲2", version: "", key: "G", tempo: "120", durationMin: 5, gearNotes: "HandSonic メイン、ルーパー併用", notes: "" },
   { title: "ダミー曲2", version: "別Key版", key: "A", tempo: "118", durationMin: 5, gearNotes: "HandSonic サブ、ルーパーなし", notes: "" },
@@ -301,28 +303,34 @@ function fixtureSongs(): SongRow[] {
   }));
 }
 
-// Idea notes fixture: three memos with staggered updated_at values so
-// the newest-first ordering is visible in captures. Tags overlap on
-// purpose ("機材" on two rows, "演出" on one) so tag display and the
-// tag filter are both verifiable.
-const FIXTURE_IDEAS: Array<Omit<IdeaRow, "id" | "position">> = [
+// Idea notes fixture (new schema: detail / space-separated tags /
+// createdAt + updatedAt): three memos with staggered timestamps so
+// the newest-first ordering and the 追加/更新 stamps are visible in
+// captures. The middle one was edited after creation (更新 stamp);
+// the other two still read 追加. Tags overlap on purpose ("機材" on
+// two rows, "演出" on one) so tag display and the tag filter are both
+// verifiable. Verification dummies only — not the design sample ideas.
+const FIXTURE_IDEAS: Array<Omit<IdeaRow, "id">> = [
   {
     title: "検証アイディア（古い）",
-    body: "これは表示確認用のダミーのアイディアです。本文の冒頭が一覧に出ることを確認するための文章です。",
-    updatedAt: "2026-12-01T10:00:00.000Z",
+    detail: "これは表示確認用のダミーのアイディアです。本文の冒頭が一覧に出ることを確認するための文章です。",
     tags: "機材",
+    createdAt: "2026-12-01T10:00:00.000Z",
+    updatedAt: "2026-12-01T10:00:00.000Z",
   },
   {
     title: "検証アイディア（新しい）",
-    body: "更新の新しい順に並ぶかを確認するためのダミーです。\n2行目も入っています。",
+    detail: "更新の新しい順に並ぶかを確認するためのダミーです。\n2行目も入っています。",
+    tags: "機材 演出",
+    createdAt: "2026-12-10T08:00:00.000Z",
     updatedAt: "2026-12-12T09:30:00.000Z",
-    tags: "機材, 演出",
   },
   {
     title: "検証アイディア（中間）",
-    body: "3件の並び順（新しい順）を確認するためのダミーです。",
-    updatedAt: "2026-12-08T18:45:00.000Z",
+    detail: "3件の並び順（新しい順）を確認するためのダミーです。",
     tags: "",
+    createdAt: "2026-12-08T18:45:00.000Z",
+    updatedAt: "2026-12-08T18:45:00.000Z",
   },
 ];
 
@@ -330,7 +338,6 @@ function fixtureIdeas(): IdeaRow[] {
   return FIXTURE_IDEAS.map((s, i) => ({
     ...s,
     id: `fx-id-${i + 1}`,
-    position: i + 1,
   }));
 }
 
@@ -356,7 +363,10 @@ function buildFixtureDataset(): Dataset {
     venue: "テスト会場B",
     openTime: "15:30",
     startTime: "16:00",
-    notes: LONG_MEMO,
+    // Structured memo lines so the event sheet's info card shows its
+    // 出演 / 住所 / 料金 rows (the mock's card shape).
+    notes:
+      "出演：SONOYO／ダミーゲスト\n住所：愛知県テスト市ダミー町1-2-3\n前売 ¥3,000／当日 ¥3,500\n楽屋は2F。駐車場なし",
     feeAmount: 25000,
     feeStatus: "確定",
     feeRecorded: true,
@@ -484,7 +494,13 @@ export function createFixtureApi(): Client {
           feeStatus: e.feeStatus ?? "",
           feeRecorded: e.feeRecorded ?? false,
         })),
-        ideas: args.data.ideas?.map((i) => ({ ...i, tags: i.tags ?? "" })),
+        ideas: args.data.ideas?.map((i) => ({
+          ...i,
+          detail: i.detail ?? "",
+          tags: i.tags ?? "",
+          createdAt: i.createdAt ?? "",
+          updatedAt: i.updatedAt ?? "",
+        })),
       };
       return { ok: true as const };
     },

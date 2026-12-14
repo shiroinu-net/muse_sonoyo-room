@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -47,6 +47,26 @@
   --accent: #e0533a;
   --on-accent: #ffffff;
   --surface-alt: #eeeef0;
+  /* SONOYO部屋 DESIGN.md tokens: warm surfaces for round icon buttons,
+     the sheet hero band, gray "gap" faces for empty states, and the
+     small color marks (tags / setlist kinds / done). Colors are marks
+     only — never a background fill (Style 02 表情, V-02X). */
+  --surface-warm: #ececf0;
+  --gap: #e9e9ee;
+  --sheet-hero: #e2e1f4;
+  --input-border: #8e8e93;
+  --danger: #b3261e;
+  --danger-soft: #fde8e3;
+  --tag: #5b3fc0;
+  --kind-impro-dot: #9b7bf0;
+  --kind-impro-ink: #5b3fc0;
+  --kind-mc-dot: #f07a9b;
+  --kind-mc-ink: #b23a5e;
+  --done-ink: #17694a;
+  --ink-2: #3a3a3c;
+  --handle: #c7c7cc;
+  --handle-hero: #b8b7d0;
+  --sync-ok: #2f8f5b;
   --radius: 14px;
   --radius-card: 14px;
   --radius-inner: 10px;
