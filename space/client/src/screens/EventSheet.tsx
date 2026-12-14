@@ -555,15 +555,17 @@ export function EventSheet({
                                 onClick={() => onEditScheduleRow(row)}
                                 className="min-w-0 py-2.5 text-left disabled:opacity-100"
                               >
+                                {/* fig's ruling (Issue #4): long labels
+                                    wrap instead of truncating; the 出番
+                                    badge flows inline right after the
+                                    label and wraps along with it. */}
                                 <span
-                                  className="flex items-center gap-1.5 text-[15px]"
+                                  className="block text-[15px] leading-snug"
                                   style={{ fontWeight: isOurs ? 700 : 400 }}
                                 >
-                                  <span className="min-w-0 truncate">
-                                    {row.label || "（無題）"}
-                                  </span>
+                                  {row.label || "（無題）"}
                                   {isOurs && (
-                                    <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-[var(--kind-impro-ink)]">
+                                    <span className="ml-1.5 inline-flex items-center gap-1 align-[-1px] text-[11px] font-bold text-[var(--kind-impro-ink)]">
                                       <span
                                         aria-hidden
                                         className="h-[7px] w-[7px] rounded-[2px] bg-[var(--kind-impro-dot)]"
