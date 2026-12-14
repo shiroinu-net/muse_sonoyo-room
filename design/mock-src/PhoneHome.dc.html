@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>SONOYO部屋 ホーム（スマホ）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f4f4f6}
+a{color:#4F46E5}a:hover{color:#3730a3}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 920px; overflow: hidden; background: #f4f4f6; font-family: 'Noto Sans JP', sans-serif; color: #1c1c1e">
+<div style="padding: 12px 16px 0; display: flex; flex-direction: column; gap: 12px">
+
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<h1 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 700">SONOYO部屋</h1>
+<div style="display: flex; align-items: center; gap: 4px; margin-right: -4px">
+<span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #5c5c58"><span style="width: 7px; height: 7px; border-radius: 9999px; background: #2f8f5b"></span>同期済み</span>
+<button type="button" aria-label="メニュー（シート連携・設定）" style="flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer">
+<span style="width: 36px; height: 36px; border-radius: 9999px; background: #ececf0; display: inline-flex; align-items: center; justify-content: center; color: #1c1c1e">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span></button>
+</div>
+</header>
+
+<nav aria-label="セクション" style="display: flex; gap: 6px">
+<a href="#" aria-current="page" style="flex: 1 1 auto; min-height: 40px; padding: 0 10px; border-radius: 9999px; background: #4F46E5; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap">ホーム</a>
+<a href="PhoneLives.dc.html" style="flex: 1 1 auto; min-height: 40px; padding: 0 10px; border-radius: 9999px; background: #ffffff; border: 1px solid #e3e3e8; box-sizing: border-box; color: #1c1c1e; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap">ライブ</a>
+<a href="PhoneSongs.dc.html" style="flex: 1 1 auto; min-height: 40px; min-width: 44px; padding: 0 10px; border-radius: 9999px; background: #ffffff; border: 1px solid #e3e3e8; box-sizing: border-box; color: #1c1c1e; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap">曲</a>
+<a href="PhoneSales.dc.html" style="flex: 1 1 auto; min-height: 40px; padding: 0 10px; border-radius: 9999px; background: #ffffff; border: 1px solid #e3e3e8; box-sizing: border-box; color: #1c1c1e; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap">物販・ギャラ</a>
+</nav>
+
+<sc-if value="{{hasNext}}" hint-placeholder-val="{{ false }}">
+<section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05); padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">13</span>
+<div style="display: flex; flex-direction: column; line-height: 1.25">
+<span style="font-size: 13px; font-weight: 600">12月 日曜</span>
+<span style="font-size: 12px; color: #5c5c58">次のライブ</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 700">CHANG-MiSA Release party A House</h2>
+<div style="font-size: 13px; line-height: 20px; color: #5c5c58">カレーと民藝と酒 TeTe ・ 開場 15:30 ・ 開演 16:00</div>
+</div>
+<a href="PhoneEvent.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border-radius: 9999px; background: #4F46E5; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 600">セットリストを見る</a>
+</section>
+</sc-if>
+
+<sc-if value="{{noNext}}" hint-placeholder-val="{{ true }}">
+<div style="background: #e9e9ee; border-radius: 14px; padding: 12px 12px 12px 16px; display: flex; align-items: center; gap: 12px">
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 14px; font-weight: 600">次のライブは未登録</div>
+<div style="font-size: 12px; color: #5c5c58; margin-top: 2px">前回 12/13 CHANG-MiSA Release party</div>
+</div>
+<button type="button" style="flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 9999px; background: #ffffff; font-size: 13px; font-weight: 600; color: #1c1c1e; display: inline-flex; align-items: center; gap: 4px; cursor: pointer">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ライブを追加</button>
+</div>
+</sc-if>
+
+<section aria-labelledby="ideas-h" style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding-left: 4px">
+<h2 id="ideas-h" style="margin: 0; font-size: 15px; font-weight: 600">アイディア <span style="font-size: 12px; font-weight: 400; color: #5c5c58; font-variant-numeric: tabular-nums">{{count}}件</span></h2>
+<button type="button" aria-label="アイディアを追加" onClick="{{openNew}}" style="flex: none; width: 44px; height: 44px; padding: 0; margin-right: -4px; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 36px; height: 36px; border-radius: 9999px; background: #ececf0; display: inline-flex; align-items: center; justify-content: center; color: #1c1c1e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
+</div>
+<sc-if value="{{hasTags}}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="タグで絞り込み" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+<button type="button" aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="background: #e9e9ee; border-radius: 14px; padding: 14px 16px; font-size: 13px; line-height: 20px; color: #5c5c58">{{emptyText}}</div>
+</sc-if>
+<sc-if value="{{notEmpty}}" hint-placeholder-val="{{ true }}">
+<ul style="margin: 0; padding: 0 16px; list-style: none; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05)">
+<sc-for list="{{shown}}" as="it" hint-placeholder-count="3">
+<li style="border-top: {{it.line}}">
+<button type="button" onClick="{{it.open}}" style="width: 100%; padding: 12px 0; border: 0; background: transparent; text-align: left; color: #1c1c1e; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-height: 56px">
+<span style="font-size: 15px; line-height: 22px; font-weight: 600">{{it.title}}</span>
+<sc-if value="{{it.hasDetail}}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; line-height: 20px; color: #5c5c58; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{it.detail}}</span></sc-if>
+<span style="display: flex; align-items: baseline; gap: 8px; font-size: 12px; line-height: 18px">
+<span style="flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; font-weight: 600; color: #5B3FC0"><sc-for list="{{it.tagList}}" as="tg" hint-placeholder-count="2"><span>#{{tg.name}}</span></sc-for></span>
+<span style="flex: none; color: #5c5c58; font-variant-numeric: tabular-nums">{{it.stamp}}</span>
+</span>
+</button>
+</li>
+</sc-for>
+</ul>
+</sc-if>
+</section>
+
+</div>
+
+<sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,.3)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="idea-sheet-title" style="position: absolute; left: 0; right: 0; top: 48px; bottom: 0; background: #f4f4f6; border-radius: 20px 20px 0 0; box-shadow: 0 -4px 24px rgba(0,0,0,.12); overflow: hidden; display: flex; flex-direction: column">
+<div style="background: #E2E1F4; padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 4px">
+<div aria-hidden="true" style="align-self: center; width: 36px; height: 5px; border-radius: 9999px; background: #b8b7d0"></div>
+<div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center">
+<button type="button" aria-label="閉じる" onClick="{{close}}" style="justify-self: start; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 36px; height: 36px; border-radius: 9999px; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; color: #1c1c1e"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button>
+<h2 id="idea-sheet-title" style="margin: 0; font-size: 16px; font-weight: 700">{{sheetTitle}}</h2>
+<button type="button" onClick="{{save}}" style="justify-self: end; min-height: 40px; padding: 0 18px; border: 0; border-radius: 9999px; background: #4F46E5; color: #ffffff; font-size: 14px; font-weight: 600; cursor: pointer">保存</button>
+</div>
+</div>
+<div style="flex: 1; padding: 16px 16px 100px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="i-title" style="font-size: 13px; font-weight: 600">タイトル</label>
+<input id="i-title" type="text" value="{{fTitle}}" onInput="{{onTitle}}" placeholder="例：アンコールの曲を決める" style="width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid #8e8e93; border-radius: 8px; background: #ffffff; font: inherit; font-size: 16px; color: #1c1c1e; height: 48px"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="i-detail" style="font-size: 13px; font-weight: 600">詳細<span style="font-weight: 400; color: #5c5c58; margin-left: 4px">任意</span></label>
+<textarea id="i-detail" rows="4" onInput="{{onDetail}}" value="{{fDetail}}" style="width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid #8e8e93; border-radius: 8px; background: #ffffff; font: inherit; font-size: 16px; color: #1c1c1e; height: 112px; padding: 10px 12px; resize: none; line-height: 1.5"></textarea></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="i-tags" style="font-size: 13px; font-weight: 600">タグ<span style="font-weight: 400; color: #5c5c58; margin-left: 4px">スペース区切り</span></label>
+<input id="i-tags" type="text" value="{{fTags}}" onInput="{{onTags}}" placeholder="#曲順 #演出" style="width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid #8e8e93; border-radius: 8px; background: #ffffff; font: inherit; font-size: 16px; color: #1c1c1e; height: 48px">
+<sc-if value="{{hasTags}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px">
+<sc-for list="{{tagPicks}}" as="tp" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{tp.on}}" onClick="{{tp.pick}}" style="{{tp.style}}">#{{tp.name}}</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 4px; padding-top: 12px; border-top: 1px solid #e3e3e8; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span style="font-size: 12px; line-height: 18px; color: #5c5c58; font-variant-numeric: tabular-nums">追加 {{fCreated}}<br>更新 {{fUpdated}}</span>
+<button type="button" onClick="{{remove}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 9999px; background: #fde8e3; color: #B3261E; font-size: 14px; font-weight: 600; cursor: pointer">削除</button>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 82px; background: repeating-linear-gradient(-45deg, #e4e4ea, #e4e4ea 6px, #ececf0 6px, #ececf0 12px); display: flex; align-items: center; justify-content: center; font-size: 12px; color: #5c5c58; font-weight: 600">Museの下部バー（Space外・82px＋safe-area）</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"hasNext":{"editor":"boolean","default":false},"sample":{"editor":"boolean","default":true},"$preview":{"width":390,"height":920}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { ideas: null, filter: '', sheet: null, fTitle: '', fDetail: '', fTags: '' };
+  }
+  parseTags(text) {
+    return Array.from(new Set(text.split(/[\s、,]+/).map((t) => t.replace(/^#/, '').trim()).filter(Boolean)));
+  }
+  stampNow() {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  fmt(iso, withYear) {
+    if (!iso) return '';
+    const [date, time] = iso.split('T');
+    const [y, m, d] = date.split('-');
+    return (withYear ? `${y}/` : '') + `${+m}/${+d} ${time}`;
+  }
+  renderVals() {
+    const hasNext = this.props.hasNext ?? false;
+    const sample = this.props.sample ?? true;
+    const SAMPLE = [
+      { id: 1, title: '曲間をインプロでつなぐ', detail: 'TAKEYABUYAKETA→yu-nagiの間を止めずに。キーを合わせておく。', tags: ['曲順', 'インプロ'], created: '2026-12-08T22:10', updated: '2026-12-14T16:40' },
+      { id: 2, title: 'シンバルのポストカードを作る', detail: '', tags: ['物販'], created: '2026-12-11T12:05', updated: '2026-12-11T12:05' },
+      { id: 3, title: 'MCで次のライブを告知', detail: '日程が決まったら一言だけ。長くしない。', tags: ['MC'], created: '2026-12-02T23:30', updated: '2026-12-06T09:15' }
+    ];
+    const ideas = this.state.ideas ?? (sample ? SAMPLE : []);
+    const all = Array.from(new Set(ideas.flatMap((i) => i.tags)));
+    const filter = all.includes(this.state.filter) ? this.state.filter : '';
+    const ON = 'min-height: 36px; padding: 0 12px; border: 0; border-radius: 9999px; background: #4F46E5; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer', OFF = 'min-height: 36px; padding: 0 12px; border: 1px solid #e3e3e8; border-radius: 9999px; background: #ffffff; color: #1c1c1e; font-size: 13px; cursor: pointer';
+    const filters = [{ name: '', label: 'すべて' }, ...all.map((t) => ({ name: t, label: '#' + t }))].map((f) => ({
+      ...f, on: filter === f.name, style: filter === f.name ? ON : OFF,
+      pick: () => this.setState({ filter: f.name })
+    }));
+    const shown = ideas.filter((i) => !filter || i.tags.includes(filter)).map((i, n) => ({
+      ...i, line: n === 0 ? '0' : '1px solid #e3e3e8', hasDetail: !!i.detail,
+      tagList: i.tags.map((t) => ({ name: t })),
+      stamp: (i.updated !== i.created ? '更新 ' : '追加 ') + this.fmt(i.updated).split(' ')[0],
+      open: () => this.setState({ sheet: i.id, fTitle: i.title, fDetail: i.detail, fTags: i.tags.map((t) => '#' + t).join(' ') })
+    }));
+    const cur = this.parseTags(this.state.fTags);
+    const tagPicks = all.map((t) => ({
+      name: t, on: cur.includes(t), style: cur.includes(t) ? ON : OFF,
+      pick: () => {
+        const next = cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t];
+        this.setState({ fTags: next.map((x) => '#' + x).join(' ') });
+      }
+    }));
+    const save = () => {
+      const title = this.state.fTitle.trim();
+      if (!title) return;
+      const now = this.stampNow();
+      const prev = ideas.find((i) => i.id === this.state.sheet);
+      const item = { id: this.state.sheet === 'new' ? Date.now() : this.state.sheet, created: prev ? prev.created : now, updated: now, title, detail: this.state.fDetail.trim(), tags: this.parseTags(this.state.fTags) };
+      const next = this.state.sheet === 'new' ? [item, ...ideas] : ideas.map((i) => (i.id === item.id ? item : i));
+      this.setState({ ideas: next, sheet: null });
+    };
+    return {
+      hasNext, noNext: !hasNext,
+      count: ideas.length, hasTags: all.length > 0,
+      filters, shown,
+      empty: shown.length === 0, notEmpty: shown.length > 0,
+      emptyText: ideas.length === 0 ? 'まだないよ。右上の＋から、タイトルと詳細、タグを付けて残せるよ。' : 'このタグのアイディアはないよ',
+      openNew: () => this.setState({ sheet: 'new', fTitle: '', fDetail: '', fTags: filter ? '#' + filter : '' }),
+      sheetOpen: this.state.sheet !== null, editing: this.state.sheet !== null && this.state.sheet !== 'new',
+      sheetTitle: this.state.sheet === 'new' ? 'アイディアを追加' : 'アイディアを編集',
+      fCreated: this.fmt((ideas.find((i) => i.id === this.state.sheet) || {}).created, true),
+      fUpdated: this.fmt((ideas.find((i) => i.id === this.state.sheet) || {}).updated, true),
+      fTitle: this.state.fTitle, fDetail: this.state.fDetail, fTags: this.state.fTags,
+      onTitle: (e) => this.setState({ fTitle: e.target.value }),
+      onDetail: (e) => this.setState({ fDetail: e.target.value }),
+      onTags: (e) => this.setState({ fTags: e.target.value }),
+      tagPicks, save,
+      close: () => this.setState({ sheet: null }),
+      remove: () => this.setState({ ideas: ideas.filter((i) => i.id !== this.state.sheet), sheet: null })
+    };
+  }
+}
+</script>
+</body>
+</html>
