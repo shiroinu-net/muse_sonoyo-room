@@ -10,6 +10,19 @@ export function parseSetMark(notes: string) {
   const m = SET_MARK_RE.exec(notes);
   return m && !/[［］＃｜#\r\n]/.test(m[1]!) ? { setName: m[1]!, groupId: m[2]!, rest: notes.slice(m[0].length) } : null;
 }
+// The sale form's 商品 select encodes its options as `product:<base name>`
+// or `set:<set id>`. The kind must be judged on this raw value: a product
+// base name may itself start with "set:" (e.g. 商品名 `set:限定` has the
+// value `product:set:限定`), so stripping the prefix first misroutes it.
+export type MerchSelectValue =
+  | { kind: "set"; id: string }
+  | { kind: "product"; base: string }
+  | { kind: "none" };
+export function parseMerchSelectValue(value: string): MerchSelectValue {
+  if (value.startsWith("set:")) return { kind: "set", id: value.slice("set:".length) };
+  if (value.startsWith("product:")) return { kind: "product", base: value.slice("product:".length) };
+  return { kind: "none" };
+}
 export function newGroupId(existing: readonly string[] = []): string {
   const values = new Uint32Array(1);
   crypto.getRandomValues(values);

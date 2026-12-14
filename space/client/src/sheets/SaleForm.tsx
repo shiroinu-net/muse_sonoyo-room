@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import type { MerchProductRow, MerchSaleRow, MerchSet } from "../lib/types";
 import { fmtYen, todayLocalStr, uid } from "../lib/format";
 import { groupVariants, joinProductName, productVariantKey, splitProductName } from "../lib/merch";
-import { buildSetSaleRows, formatSetMark, newGroupId, parseSetMark, rescaleSetSale, type SetSaleGroup } from "../lib/merchSets";
+import { buildSetSaleRows, formatSetMark, newGroupId, parseMerchSelectValue, parseSetMark, rescaleSetSale, type SetSaleGroup } from "../lib/merchSets";
 import { FIELDS } from "../lib/fields";
 import { BottomSheet, SheetBody } from "../ui/BottomSheet";
 import {
@@ -192,12 +192,12 @@ export function SaleForm({
                 aria-label="商品"
                 value={setId ? `set:${setId}` : base ? `product:${base}` : ""}
                 onChange={(e) => {
-                  const nextValue = e.target.value;
-                  const nextBase = nextValue.startsWith("set:") ? nextValue : nextValue.slice("product:".length);
-                  if (nextBase.startsWith("set:")) {
-                    const next = sets.find((s) => s.id === nextBase.slice(4));
+                  const parsed = parseMerchSelectValue(e.target.value);
+                  if (parsed.kind === "set") {
+                    const next = sets.find((s) => s.id === parsed.id);
                     setSetId(next?.id ?? ""); setBase(""); setProductName(""); setUnitPrice(next ? String(next.price) : ""); setError(null); return;
                   }
+                  const nextBase = parsed.kind === "product" ? parsed.base : "";
                   setSetId("");
                   setBase(nextBase);
                   const nextVariants = productGroups.get(nextBase) ?? [];

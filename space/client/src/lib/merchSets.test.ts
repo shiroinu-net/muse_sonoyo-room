@@ -1,8 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { buildFixtureMerchDataset, FIXTURE_SETS } from "../fixture";
-import { allocateSetPrice, buildSetSaleRows, formatSetMark, groupSetSales, parseSetMark, rescaleSetSale } from "./merchSets";
+import { allocateSetPrice, buildSetSaleRows, formatSetMark, groupSetSales, parseMerchSelectValue, parseSetMark, rescaleSetSale } from "./merchSets";
 const { products, sales } = buildFixtureMerchDataset();
 const amount = (rows: ReturnType<typeof allocateSetPrice>) => rows.reduce((n, r) => n + r.unitPrice * r.units, 0);
+describe("merch select values", () => {
+  test("kind is judged on the raw prefixed value", () => {
+    expect(parseMerchSelectValue("set:abc123")).toEqual({ kind: "set", id: "abc123" });
+    expect(parseMerchSelectValue("product:ステッカー")).toEqual({ kind: "product", base: "ステッカー" });
+    expect(parseMerchSelectValue("")).toEqual({ kind: "none" });
+  });
+  test("a product name starting with set: stays a product", () => {
+    expect(parseMerchSelectValue("product:set:限定")).toEqual({ kind: "product", base: "set:限定" });
+    expect(parseMerchSelectValue("product:product:限定")).toEqual({ kind: "product", base: "product:限定" });
+  });
+});
 describe("set prices", () => {
   test("largest remainder allocation totals exactly, deterministically and with integer prices", () => {
     const input = FIXTURE_SETS[0]!.items;
