@@ -315,11 +315,19 @@ function pushInstructions(spreadsheetId: string): string {
 //     D バリエーション / E 単価 / F 数量 / G 金額 / H 備考 — fully
 //     app-owned; 金額 is written as a computed value (単価 × 数量),
 //     and 日付 cells are real sheet dates.
-// Neither tab has an id column: ids are derived from the 1-based data
-// row order at pull time (mp_N / ms_N) and rows are rewritten in
-// dataset order on push, so they stay stable across syncs.
+//   セット: A セット名 / B セット価格 / C 商品名 / D バリエーション /
+//     E 数量 — one row per set item; consecutive rows sharing
+//     セット名＋セット価格 form one set definition.
+// None of the tabs has an id column: ids are derived from the 1-based
+// data row order at pull time (mp_N / ms_N / st_N) and rows are
+// rewritten in dataset order on push, so they stay stable across
+// syncs.
 export const TAB_PRODUCTS = "商品リスト";
 export const TAB_SALES = "販売履歴";
+export const TAB_SETS = "セット";
+export const SET_DEF_HEADERS = [
+  "セット名", "セット価格", "商品名", "バリエーション", "数量",
+];
 export const PRODUCT_HEADERS = ["商品名", "バリエーション", "価格"];
 export const PRODUCT_FORMULA_HEADERS = ["販売数", "売上"];
 export const SALE_HEADERS = [
@@ -361,12 +369,13 @@ const merchSaleRow = z.object({
   quantity: z.number().int().min(0).max(100000),
   notes: z.string().max(2000),
 });
-// A set (bundle) sold at one set price. Sets are an app-side concept:
-// they are stored ONLY in the merch cache (this DB), never written to
-// the spreadsheet. Recording a set sale expands it into one sale row
-// per item with the set price allocated across the items, so the
-// sheet's sales history — and every total computed from it — reflects
-// the set price exactly.
+// A set (bundle) sold at one set price. Set definitions live in the
+// spreadsheet's セット tab (one row per set item, grouped by
+// consecutive rows sharing セット名＋セット価格), so both partners'
+// Spaces read and write the same definitions. Recording a set sale
+// expands it into one sale row per item with the set price allocated
+// across the items, so the sheet's sales history — and every total
+// computed from it — reflects the set price exactly.
 const merchSetItem = z.object({
   productName: z.string().max(200),
   variant: z.string().max(100).default(""),
@@ -382,35 +391,40 @@ const merchSetRow = z.object({
 const merchDatasetSchema = z.object({
   products: z.array(merchProductRow).max(500),
   sales: z.array(merchSaleRow).max(5000),
-  // Optional like songs/ideas on the main dataset: a pull reads only
-  // the sheet tabs, so it never carries sets — the handlers preserve
-  // the cached sets whenever a dataset arrives without them, and
-  // "absent" must stay distinguishable from "user deleted all sets"
-  // (an explicit empty array DOES clear them).
+  // Optional like songs/ideas on the main dataset: "absent" must stay
+  // distinguishable from "user deleted all sets" (an explicit empty
+  // array DOES clear them). A pull that had to create the セット tab
+  // arrives without sets, and the handlers then preserve the cached
+  // sets (which the next push writes into the new tab).
   sets: z.array(merchSetRow).max(200).optional(),
 });
 type MerchDataset = z.infer<typeof merchDatasetSchema>;
 
 function merchPullInstructions(spreadsheetId: string): string {
   return [
-    `Googleスプレッドシート「${SHEET_TITLE}」（ID: ${spreadsheetId}）の物販タブ（${TAB_PRODUCTS}／${TAB_SALES}）を読み取り、SONOYOアプリの物販キャッシュへ反映するタスクです。読み取り専用で、シートへは一切書き込まないでください。`,
-    `次のコマンドで2タブを取得してください: /opt/hatch/bin/hatch_gws_cli sheets spreadsheets values batchGet --params '{"spreadsheetId":"${spreadsheetId}","ranges":["${TAB_PRODUCTS}!A1:C1000","${TAB_SALES}!A1:H1000"]}'`,
+    `Googleスプレッドシート「${SHEET_TITLE}」（ID: ${spreadsheetId}）の物販タブ（${TAB_PRODUCTS}／${TAB_SALES}／${TAB_SETS}）を読み取り、SONOYOアプリの物販キャッシュへ反映するタスクです。原則として読み取り専用ですが、${TAB_SETS} タブが無い場合だけ、後述の手順でタブの新設を行ってください。`,
+    `手順1: まずタブ一覧を確認してください: /opt/hatch/bin/hatch_gws_cli sheets spreadsheets get --params '{"spreadsheetId":"${spreadsheetId}"}'（返ってくる sheets[].properties.title がタブ名です）。`,
+    `【${TAB_SETS} タブがある場合】batchGet の ranges に ${TAB_SETS} を含め、後述の変換で data.sets を作ってください（0件なら空配列です）。`,
+    `【${TAB_SETS} タブが無い場合（新設）】種データは作らず、data に sets を含めないでください（アプリ側のキャッシュにある既存のセット定義が保持され、次の保存時に新しいタブへ書き込まれます）。タブを1つ追加してください: /opt/hatch/bin/hatch_gws_cli sheets spreadsheets batchUpdate --params '{"spreadsheetId":"${spreadsheetId}"}' --json '{"requests":[{"addSheet":{"properties":{"title":"${TAB_SETS}"}}}]}'、続けて ${TAB_SETS} タブの A1 にヘッダー行だけを書いてください: /opt/hatch/bin/hatch_gws_cli sheets spreadsheets values update --params '{"spreadsheetId":"${spreadsheetId}","range":"${TAB_SETS}!A1","valueInputOption":"RAW"}' --json '{"values":[${JSON.stringify(SET_DEF_HEADERS)}]}'。新設に失敗したら applyMerchPulledData は呼ばずに reportMerchSyncError アクションを message 付きで呼んでください。`,
+    `手順2: 次のコマンドでタブを取得してください（${TAB_SETS} を新設した場合は ranges から除いてください）: /opt/hatch/bin/hatch_gws_cli sheets spreadsheets values batchGet --params '{"spreadsheetId":"${spreadsheetId}","ranges":["${TAB_PRODUCTS}!A1:C1000","${TAB_SALES}!A1:H1000","${TAB_SETS}!A1:E1000"]}'`,
     `【重要】${TAB_PRODUCTS} は A列（商品名）・B列（バリエーション）・C列（価格）だけを取得してください。D・E列（販売数・売上の数式）と F〜H列（表の外の右上にある総売上・総販売数のまとめ）には触らないでください。`,
     `${TAB_PRODUCTS} の変換: 1行目はヘッダー（A:商品名, B:バリエーション, C:価格）。2行目以降、商品名が空でない行をデータ行とし、上から順に position = 1,2,3…、id = "mp_" + position としてください。価格は「¥」とカンマを取り除いて数値に変換し、変換できなければ 0 にしてください。バリエーションは B列の値です（空の場合は空文字）。→ {id, position, name, price, variant}`,
     `${TAB_SALES} の変換: 1行目はヘッダー（日付,イベント・販売場所,商品名,バリエーション,単価,数量,金額,備考）。2行目以降、日付・商品名・場所のいずれかが空でない行をデータ行とし、上から順に position = 1,2,3…、id = "ms_" + position としてください。日付は "YYYY/MM/DD" 形式で返るので "YYYY-MM-DD" に変換してください（すでに "YYYY-MM-DD" ならそのまま）。単価（E列）と数量（F列）は「¥」とカンマを取り除いて数値に変換し、変換できなければ 0 にしてください。金額（G列）は読み捨ててください（アプリ側で単価×数量を再計算します）。バリエーションは D列の値です（無い・空の場合は空文字）。備考は H列です。行の末尾の空セルは省略されて返るので、不足分は空文字で補ってください。→ {id, position, date, place, productName, variant, unitPrice, quantity, notes}`,
-    `変換した {products, sales} を、この後に案内されるコールバックアクション（applyMerchPulledData）の引数 data としてそのまま渡してください。失敗した場合は reportMerchSyncError アクションを message 付きで呼んでください。`,
+    `${TAB_SETS} の変換: 1行目はヘッダー（A:セット名, B:セット価格, C:商品名, D:バリエーション, E:数量）。1行がセットの中身1件で、連続する行のうち A列（セット名）と B列（セット価格）が同じ行の集まりが1つのセットです。セット名が空の行は捨ててください。各セットは現れた順に position = 1,2,3…、id = "st_" + position としてください。セット価格と数量は「¥」とカンマを取り除いて数値に変換し、変換できなければ価格は 0、数量は 1 にしてください。→ {id, position, name, price, items: [{productName, variant, quantity}, …]}`,
+    `変換した {products, sales}（${TAB_SETS} タブがあった場合は sets も）を、この後に案内されるコールバックアクション（applyMerchPulledData）の引数 data としてそのまま渡してください。失敗した場合は reportMerchSyncError アクションを message 付きで呼んでください。`,
   ].join("\n");
 }
 
 function merchPushInstructions(spreadsheetId: string): string {
   return [
-    `SONOYOアプリの物販の編集内容を Googleスプレッドシート「${SHEET_TITLE}」（ID: ${spreadsheetId}）の物販タブ（${TAB_PRODUCTS}／${TAB_SALES}）へ書き戻すタスクです。他のタブ（events／setlist／schedule／songs／ideas）には一切触らないでください。`,
-    `まず、このSpace（slug: sonoyo-setutorisuto-jin-xing-biao）の getMerchPushPayload アクションを呼んで {spreadsheetId, data, payloadUpdatedAt} を取得してください。data が null なら何もせず終了してください。payloadUpdatedAt の値は最後のコールバックでそのまま返してください。`,
+    `SONOYOアプリの物販の編集内容を Googleスプレッドシート「${SHEET_TITLE}」（ID: ${spreadsheetId}）の物販タブ（${TAB_PRODUCTS}／${TAB_SALES}／${TAB_SETS}）へ書き戻すタスクです。他のタブ（events／setlist／schedule／songs／ideas）には一切触らないでください。`,
+    `まず、このSpace（slug: sonoyo-setutorisuto-jin-xing-biao）の getMerchPushPayload アクションを呼んで {spreadsheetId, data, payloadUpdatedAt, includeSets} を取得してください。data が null なら何もせず終了してください。payloadUpdatedAt の値は最後のコールバックでそのまま返してください。`,
     `【最重要】${TAB_PRODUCTS} タブで書き込んでよいのは A〜E列だけです（A:商品名 / B:バリエーション / C:価格 / D:販売数 / E:売上）。F列は空の区切り列、G1:H2 には表の外のまとめ（総売上・総販売数の SUM 数式）が入っています。F〜H列は絶対に書き込んだり消したりしないでください。`,
-    `【セットについて】data に sets（セット定義）が含まれていても、セット定義はシートへ書き込まないでください。セットはアプリ内だけの概念で、セット販売はすでに中身ごとの販売行に展開済みです。`,
+    `【セットについて】${TAB_SETS} タブへ書き込むのは includeSets が true の場合だけです。includeSets が false の場合、data.sets が含まれていても ${TAB_SETS} タブには一切触らないでください（タブを作ったり、空にしたり、書き換えたりしない）。セット販売の記録自体は ${TAB_SALES} 側に中身ごとの販売行として展開済みで、そちらは常に対象です。`,
+    `${TAB_SETS} への書き込み（includeSets が true の場合）: タブがまだ無い場合は、spreadsheets batchUpdate の addSheet でタブを作ってください。まず現在のデータ行数を values get（範囲 "${TAB_SETS}!A:A"）で数えてください。次に values update（範囲 "${TAB_SETS}!A1"、valueInputOption: RAW）で、ヘッダー行 ${JSON.stringify(SET_DEF_HEADERS)} ＋ セット定義行を書いてください。行の並びは data.sets の順で、1セットの中身1件が1行です: [セット名（set.name）, セット価格（set.price、数値）, 商品名（item.productName）, バリエーション（item.variant）, 数量（item.quantity、数値）]。同じセットの行は連続させてください。旧データ行数が新しい行数より多い場合は、余った行を values clear（範囲 "${TAB_SETS}!A<新データ最終行+1>:E<旧データ最終行+1>"）で消してください。`,
     `${TAB_PRODUCTS} への書き込み: まず現在のデータ行数を values get（範囲 "${TAB_PRODUCTS}!A:A"）で数えてください。次に values update（範囲 "${TAB_PRODUCTS}!A1"、valueInputOption: RAW）で、ヘッダー行 ${JSON.stringify(PRODUCT_HEADERS)} ＋ 商品行 [name, variant, price]（price は数値）を A1:C に書いてください。続けて values update（範囲 "${TAB_PRODUCTS}!D1"、valueInputOption: USER_ENTERED）で、ヘッダー行 ${JSON.stringify(PRODUCT_FORMULA_HEADERS)} ＋ 商品行ごとの集計数式を D1:E に書いてください。数式は行ごとに、その行の商品名（A列）とバリエーション（B列）の2条件で ${TAB_SALES} を集計する SUMPRODUCT で、行番号はその行自身の番号に読み替えてください（2行目の例: D列 = ${productCountFormula(2)} / E列 = ${productRevenueFormula(2)}）。旧データ行数が新しい行数より多い場合は、余った行の A:E だけを values clear（範囲 "${TAB_PRODUCTS}!A<新データ最終行+1>:E<旧データ最終行+1>"）で消してください（F〜H列は消さないこと）。`,
     `${TAB_SALES} への書き込み: まず現在のデータ行数を values get（範囲 "${TAB_SALES}!A:A"）で数えてください。次に values update（範囲 "${TAB_SALES}!A1"、valueInputOption: USER_ENTERED）で、ヘッダー行 ${JSON.stringify(SALE_HEADERS)} ＋ 販売行を書いてください。各行は [date, place, productName, variant, unitPrice, quantity, amount, notes] で、date は data の "YYYY-MM-DD" を "YYYY/MM/DD" に変換した文字列（USER_ENTERED で日付として保存されます）、unitPrice と quantity と amount は数値、amount は unitPrice × quantity をアプリ側で計算した値です。旧データ行数が新しい行数より多い場合は、余った行を values clear（範囲 "${TAB_SALES}!A<新データ最終行+1>:H<旧データ最終行+1>"）で消してください。`,
-    `両タブの書き込みが終わったら、この後に案内されるコールバックアクション（confirmMerchPushed）を {payloadUpdatedAt: 取得した値} 付きで呼んでください。途中で失敗したら reportMerchSyncError アクションを message 付きで呼んでください。`,
+    `対象タブすべての書き込みが終わったら、この後に案内されるコールバックアクション（confirmMerchPushed）を {payloadUpdatedAt: 取得した値} 付きで呼んでください。途中で失敗したら reportMerchSyncError アクションを message 付きで呼んでください。`,
   ].join("\n");
 }
 
@@ -884,7 +898,7 @@ export const Actions = {
 
   getMerchState: defineAction({
     description:
-      "Returns the main spreadsheet link, the merch sync status, and the cached merch dataset (products + sales history from the main sheet's 商品リスト/販売履歴 tabs, which are the source of truth).",
+      "Returns the main spreadsheet link, the merch sync status, and the cached merch dataset (products, sales history, and set definitions from the main sheet's 商品リスト/販売履歴/セット tabs, which are the source of truth).",
     request: z.object({}),
     response: z.object({
       linked: z.boolean(),
@@ -958,9 +972,9 @@ export const Actions = {
     response: okResponse,
     handler: async (ctx, args): Promise<z.infer<typeof okResponse>> => {
       const db = ctx.db<typeof schema>();
-      // Pulls read only the sheet tabs, which know nothing about
-      // sets: a pulled dataset without sets must not erase the set
-      // definitions stored in the cache.
+      // A pull that had to create the セット tab arrives without
+      // sets: it must not erase the set definitions stored in the
+      // cache (the next push writes them into the new tab).
       let data = args.data;
       if (data.sets === undefined) {
         const cached = await readMerchCacheDataset(db);
@@ -976,7 +990,7 @@ export const Actions = {
 
   saveMerchData: defineAction({
     description:
-      "Saves an edited merch dataset to the cache and starts a background push that writes it back to the main spreadsheet's merch tabs (products: name/variant/price values plus the per-row aggregate formulas; the totals summary block is never touched).",
+      "Saves an edited merch dataset to the cache and starts a background push that writes it back to the main spreadsheet's merch tabs (products: name/variant/price values plus the per-row aggregate formulas, the totals summary block never touched; set definitions go to the セット tab).",
     request: z.object({ data: merchDatasetSchema }),
     response: okResponse,
     handler: async (ctx, args): Promise<z.infer<typeof okResponse>> => {
@@ -985,14 +999,16 @@ export const Actions = {
       if (!link) throw new Error("スプレッドシートが連携されていません");
       // Same guard as the main dataset: a save without `sets` (an
       // older client) must not wipe the set definitions. Fill them
-      // from the cache; the push task ignores sets either way.
+      // from the cache, and mark the payload so the push leaves the
+      // セット tab completely untouched.
+      const includeSets = args.data.sets !== undefined;
       let data = args.data;
-      if (data.sets === undefined) {
+      if (!includeSets) {
         const cached = await readMerchCacheDataset(db);
         if (cached?.sets !== undefined) data = { ...data, sets: cached.sets };
       }
       await writeMerchCache(db, data);
-      const payloadJson = JSON.stringify({ data });
+      const payloadJson = JSON.stringify({ data, includeSets });
       await db
         .insert(schema.merchPushPayload)
         .values({ id: 1, dataJson: payloadJson, updatedAt: new Date() })
@@ -1054,6 +1070,7 @@ export const Actions = {
       spreadsheetId: z.string().nullable(),
       data: merchDatasetSchema.nullable(),
       payloadUpdatedAt: z.string().nullable(),
+      includeSets: z.boolean(),
     }),
     async handler(ctx) {
       const db = ctx.db<typeof schema>();
@@ -1061,22 +1078,33 @@ export const Actions = {
       const rows = await db.select().from(schema.merchPushPayload);
       const row = rows[0] ?? null;
       let data: MerchDataset | null = null;
+      let includeSets = false;
       if (row) {
         const raw: unknown = JSON.parse(row.dataJson);
+        // Current payloads are wrapped as { data, includeSets };
+        // payloads written before set definitions moved into the
+        // sheet lack includeSets — for those, sets may be written
+        // back only when the payload itself carries them.
         const wrapped = z
-          .object({ data: merchDatasetSchema })
+          .object({
+            data: merchDatasetSchema,
+            includeSets: z.boolean().optional(),
+          })
           .safeParse(raw);
         if (wrapped.success) {
           data = wrapped.data.data;
+          includeSets = wrapped.data.includeSets ?? data.sets !== undefined;
         } else {
           const parsed = merchDatasetSchema.safeParse(raw);
           data = parsed.success ? parsed.data : null;
+          includeSets = data?.sets !== undefined;
         }
       }
       return {
         spreadsheetId: link?.spreadsheetId ?? null,
         data,
         payloadUpdatedAt: row ? row.updatedAt.toISOString() : null,
+        includeSets,
       };
     },
   }),

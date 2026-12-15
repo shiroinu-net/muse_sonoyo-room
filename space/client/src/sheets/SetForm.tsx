@@ -1,8 +1,9 @@
 // Set (bundle) editor sheet. A set is a named bundle of existing
-// products (name + variant + quantity) sold at one set price. Sets
-// live only in the app (never in the spreadsheet); recording a set
-// sale expands it into per-item sale rows in SaleForm, so the set
-// price lands in the sales history totals.
+// products (name + variant + quantity) sold at one set price. Set
+// definitions live in the spreadsheet's セット tab, so both partners
+// share them; recording a set sale expands it into per-item sale
+// rows in SaleForm, so the set price lands in the sales history
+// totals.
 
 import { useState } from "react";
 import { Plus, X } from "lucide-react";

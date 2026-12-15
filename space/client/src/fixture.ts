@@ -564,6 +564,7 @@ export function createFixtureApi(): Client {
       spreadsheetId: "fx-spreadsheet",
       data: null,
       payloadUpdatedAt: null,
+      includeSets: false,
     }),
     confirmMerchPushed: ok,
     reportMerchSyncError: ok,
