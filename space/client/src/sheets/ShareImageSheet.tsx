@@ -88,7 +88,7 @@ export function ShareImageSheet({
     try {
       await nav.share({
         files: [file],
-        title: event.title || "SONOYO セットリスト・進行表",
+        title: event.title || "SONOYO部屋データベース",
       });
       return true;
     } catch (e) {

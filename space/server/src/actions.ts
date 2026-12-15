@@ -1,4 +1,4 @@
-// Actions for SONOYO セットリスト・進行表.
+// Actions for SONOYO部屋データベース.
 //
 // The Google Spreadsheet is the source of truth. This DB holds only:
 //   - sheet_link:    pointer (id/URL) to the shared spreadsheet
@@ -12,9 +12,10 @@
 // reports back through the callback actions below.
 
 import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
+import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 
-export const SHEET_TITLE = "SONOYO セットリスト・進行表";
+export const SHEET_TITLE = "SONOYO部屋データベース";
 export const TAB_EVENTS = "events";
 export const TAB_SETLIST = "setlist";
 export const TAB_SCHEDULE = "schedule";
@@ -266,7 +267,7 @@ function upgradeIdeaRows(raw: unknown): void {
 function pullInstructions(spreadsheetId: string): string {
   return [
     `Googleスプレッドシート（ID: ${spreadsheetId}）の内容を読み取り、SONOYOアプリのキャッシュへ反映するタスクです。`,
-    `手順1: まずタブ一覧を確認してください: /opt/hatch/bin/hatch_gws_cli sheets spreadsheets get --params '{"spreadsheetId":"${spreadsheetId}"}'（返ってくる sheets[].properties.title がタブ名です）。`,
+    `手順1: まずタブ一覧を確認してください: /opt/hatch/bin/hatch_gws_cli sheets spreadsheets get --params '{"spreadsheetId":"${spreadsheetId}"}'（返ってくる sheets[].properties.title がタブ名です）。あわせて、返ってくる properties.title（スプレッドシート自体の名前）を控えておいてください。`,
     `手順2: "${TAB_SONGS}" タブと "${TAB_IDEAS}" タブの有無をそれぞれ独立に判定し、両方のケースを処理してから読み取りを行ってください。`,
     `【songs タブがある場合】batchGet の ranges に songs を含めてください。`,
     `【songs タブが無い場合（移行）】移行は冪等で、既存3タブ（${TAB_EVENTS}／${TAB_SETLIST}／${TAB_SCHEDULE}）には一切書き込みません。`,
@@ -289,7 +290,7 @@ function pullInstructions(spreadsheetId: string): string {
     `${TAB_IDEAS}: ${IDEA_HEADERS.join(",")} → {id,title,detail,tags,createdAt,updatedAt,status}`,
     `【ideas の旧ヘッダー対応】ideas タブのヘッダーが旧形式（id, position, title, body, updated_at, tags）の場合は、列名で対応付けてください: body の値を detail とし、created_at 列が無いので createdAt は updated_at の値にしてください。position は捨ててください。tags は文字列のまま（スペース区切り）です。status 列が無い場合は status は空文字（＝未着手）です。`,
     `読み取り時の注意: 行の末尾の空セルは省略されて返ります。不足分は空文字で補ってください。position と durationMin は数値に変換し、変換できなければ 0 にしてください。feeAmount は数値に変換してください（「¥」やカンマが含まれていたら取り除いてから変換し、変換できなければ 0）。fee_status 列が無い・空の場合は feeStatus は空文字です（＝未定）。feeRecorded は fee_recorded セルの値が TRUE または 1 のとき true、それ以外は false です。ただし fee_recorded 列自体が無いシート（列追加前のシート）では、fee_amount が 0 より大きい行、または fee_status が空でない行を feeRecorded: true としてください（既存のギャラ記入を記録として引き継ぐため）。updated_at は文字列のまま updatedAt としてください（空なら空文字）。tags 列が無いシート（列追加前のシート）では tags は空文字です。status は「未着手」「進行中」「完了」のいずれかです。それ以外の値（空を含む）は空文字としてください（アプリ側で未着手として扱います）。それ以外はすべて文字列です。id が空の行は捨ててください。タブが空（values なし）の場合は空配列です。`,
-    `変換した {events, setlist, schedule, songs, ideas} を、この後に案内されるコールバックアクションの引数 data としてそのまま渡してください（移行・新設が成功した場合も songs と ideas を含めてください）。失敗した場合は reportSyncError アクションを message 付きで呼んでください。`,
+    `変換した {events, setlist, schedule, songs, ideas} を、この後に案内されるコールバックアクションの引数 data としてそのまま渡し、手順1で控えたスプレッドシート自体の名前を sheetTitle としても渡してください（シート名の変更にアプリ側の表示が追随するためです）。（移行・新設が成功した場合も songs と ideas を含めてください）。失敗した場合は reportSyncError アクションを message 付きで呼んでください。`,
   ].join("\n");
 }
 
@@ -672,11 +673,27 @@ export const Actions = {
 
   applyPulledData: defineAction({
     description:
-      "Callback for pull tasks: replaces the cache with the dataset read from the spreadsheet.",
-    request: z.object({ data: datasetSchema }),
+      "Callback for pull tasks: replaces the cache with the dataset read from the spreadsheet, and refreshes the stored sheet title when the task reports the spreadsheet's current name.",
+    request: z.object({
+      data: datasetSchema,
+      // The spreadsheet's own current title, read by the pull task
+      // from spreadsheets get. Optional so older task runs without it
+      // still apply; when present it replaces the stored link title
+      // so a rename on the sheet side shows up in the app.
+      sheetTitle: z.string().trim().min(1).max(300).optional(),
+    }),
     response: okResponse,
     handler: async (ctx, args): Promise<z.infer<typeof okResponse>> => {
       const db = ctx.db<typeof schema>();
+      if (args.sheetTitle) {
+        const link = await readLink(db);
+        if (link && link.title !== args.sheetTitle) {
+          await db
+            .update(schema.sheetLink)
+            .set({ title: args.sheetTitle })
+            .where(eq(schema.sheetLink.id, link.id));
+        }
+      }
       let data = withRecordedFees(args.data);
       if (data.songs === undefined || data.ideas === undefined) {
         // A pull that could not read the songs / ideas tab must not

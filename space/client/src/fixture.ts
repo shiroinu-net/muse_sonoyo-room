@@ -479,7 +479,7 @@ const FIXTURE_MERCH_STATE: MerchStateResponse = {
   linked: true,
   spreadsheetId: "fx-spreadsheet",
   spreadsheetUrl: null,
-  sheetTitle: "SONOYO セットリスト・進行表（検証用）",
+  sheetTitle: "SONOYO部屋データベース（検証用）",
   syncStatus: "idle",
   syncMessage: "",
   syncUpdatedAt: null,

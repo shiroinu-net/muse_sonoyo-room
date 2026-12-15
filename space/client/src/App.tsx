@@ -486,7 +486,7 @@ export function App() {
             )}
           </div>
           {linked && (
-            <div className="pb-3 pt-2">
+            <div className="pt-1">
               <SectionChips current={page} onSelect={openPage} />
             </div>
           )}
