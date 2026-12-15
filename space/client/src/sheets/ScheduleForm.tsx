@@ -142,7 +142,6 @@ export function ScheduleForm({
         {initial && onDelete && (
           <div className="px-4">
             <DeleteSection
-              note="この進行を削除"
               confirmTitle={`「${initial.label || "（無題）"}」を削除しますか？`}
               confirmBody="進行表から取り除かれます（シートにも反映されます）。"
               confirmLabel="削除する"

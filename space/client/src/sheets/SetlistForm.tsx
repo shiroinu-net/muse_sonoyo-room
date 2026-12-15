@@ -307,7 +307,6 @@ export function SetlistForm({
           {initial && onDelete && (
             <div className="px-4">
               <DeleteSection
-                note="この項目を削除"
                 confirmTitle={`「${initial.title || initial.kind}」を削除しますか？`}
                 confirmBody="セットリストから取り除かれます（シートにも反映されます）。"
                 confirmLabel="削除する"

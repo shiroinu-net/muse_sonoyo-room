@@ -111,7 +111,7 @@ export function SongsScreen({
           )}
         </div>
       ) : (
-        <div className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+        <div className="mt-2 overflow-hidden rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
           <ul>
             {visible.map((s, idx) => {
               const meta = songMeta(s);
@@ -120,7 +120,7 @@ export function SongsScreen({
                   key={s.id}
                   className="border-b border-[var(--border)] last:border-b-0"
                 >
-                  <div className="flex min-h-[56px] items-center gap-1 py-1.5">
+                  <div className="list-row -mx-4 flex min-h-[56px] items-center gap-1 px-4 py-1.5">
                     <button
                       type="button"
                       aria-label={`${s.title}を編集`}

@@ -1,7 +1,9 @@
 // Round icon button per DESIGN.md: a 36px visible circle on a 44px
 // tap target. `warm` (surface-warm) is the default face — header menu,
-// sheet close, prev/next, reorder; `white` is used on the sheet-hero
-// band; `plain` drops the circle (rare).
+// sheet close, reorder; `white` is used on the sheet-hero
+// band; `plain` drops the circle (rare). `large` grows the pair to a
+// 40px circle on a 48px tap target for headers where only a few
+// buttons sit side by side and mis-taps matter.
 
 import type { ReactNode } from "react";
 
@@ -10,6 +12,7 @@ export function RoundIconButton({
   onClick,
   disabled,
   tone = "warm",
+  large,
   active,
   pressed,
   children,
@@ -18,6 +21,7 @@ export function RoundIconButton({
   onClick?: () => void;
   disabled?: boolean;
   tone?: "warm" | "white" | "plain";
+  large?: boolean;
   /** Toggle-on face (reorder mode): primary fill, white icon. */
   active?: boolean;
   pressed?: boolean;
@@ -38,11 +42,15 @@ export function RoundIconButton({
       aria-pressed={pressed}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-11 w-11 shrink-0 items-center justify-center disabled:opacity-40"
+      className={`flex shrink-0 items-center justify-center disabled:opacity-40 ${
+        large ? "h-12 w-12" : "h-11 w-11"
+      }`}
     >
       <span
         aria-hidden
-        className={`flex h-9 w-9 items-center justify-center rounded-full ${color} ${face}`}
+        className={`flex items-center justify-center rounded-full ${color} ${face} ${
+          large ? "h-10 w-10" : "h-9 w-9"
+        }`}
       >
         {children}
       </span>

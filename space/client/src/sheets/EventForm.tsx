@@ -182,7 +182,6 @@ export function EventForm({
         {initial && onDelete && (
           <div className="px-4">
             <DeleteSection
-              note="このライブを削除"
               confirmTitle={`「${initial.title || "（無題）"}」を削除しますか？`}
               confirmBody="このイベントのセットリストと進行表も一緒に削除されます（シートにも反映されます）。"
               confirmLabel="削除する"

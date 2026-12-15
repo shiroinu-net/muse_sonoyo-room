@@ -1,5 +1,5 @@
-// Event detail as a full-height sheet: header (date block, prev /
-// next / edit round buttons), the info card parsed from the event's
+// Event detail as a full-height sheet: header (date block, close /
+// share / edit round buttons), the info card parsed from the event's
 // fields + structured memo lines, then the setlist / schedule tabs.
 // Setlist rows show accumulated start times from 開演； the schedule
 // is a timeline whose SONOYO rows are the 出番. The stage view and
@@ -10,11 +10,10 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
   MapPin,
   Pencil,
   Play,
+  Share2,
   X,
 } from "lucide-react";
 import type { EventRow, ScheduleRow, SetlistRow } from "../lib/types";
@@ -28,9 +27,10 @@ import {
 } from "../lib/format";
 import { BottomSheet, SheetBody } from "../ui/BottomSheet";
 import { RoundIconButton } from "../ui/RoundIconButton";
+import { ShareImageSheet } from "../sheets/ShareImageSheet";
 import { Segmented } from "../ui/Segmented";
 import { Fab } from "../ui/Fab";
-import { FIXTURE_MODE } from "../fixture";
+import { FIXTURE_MODE, FIXTURE_VIEW } from "../fixture";
 
 function move<T>(rows: T[], idx: number, dir: -1 | 1): T[] {
   const j = idx + dir;
@@ -83,12 +83,10 @@ function kindStyle(kind: string): { dot: string; ink: string } {
 
 export function EventSheet({
   event,
-  events,
   setlistRows,
   scheduleRows,
   initialTab,
   onClose,
-  onSelectEvent,
   onEditEvent,
   onEditSetlistRow,
   onOpenAddMenu,
@@ -98,13 +96,10 @@ export function EventSheet({
   onSaveSchedule,
 }: {
   event: EventRow;
-  /** All events, date-ascending (prev/next order). */
-  events: EventRow[];
   setlistRows: SetlistRow[];
   scheduleRows: ScheduleRow[];
   initialTab: "setlist" | "schedule";
   onClose: () => void;
-  onSelectEvent: (ev: EventRow) => void;
   onEditEvent: () => void;
   onEditSetlistRow: (row: SetlistRow) => void;
   onOpenAddMenu: () => void;
@@ -118,18 +113,22 @@ export function EventSheet({
   const [reorderSchedule, setReorderSchedule] = useState(false);
   const [stageMode, setStageMode] = useState(false);
   const [stageIndex, setStageIndex] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     setReorderSetlist(false);
     setReorderSchedule(false);
     setStageMode(false);
     setStageIndex(0);
+    setShareOpen(false);
   }, [event.id]);
 
-  const index = events.findIndex((e) => e.id === event.id);
-  const prevEvent = index > 0 ? events[index - 1] : undefined;
-  const nextEvent =
-    index >= 0 && index < events.length - 1 ? events[index + 1] : undefined;
+  // Fixture verification only: `&screen=share` opens the share-image
+  // preview on load so a capture can see the generated image.
+  useEffect(() => {
+    if (FIXTURE_MODE && FIXTURE_VIEW.screen === "share") setShareOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const parts = dateParts(event.date);
   const notes = useMemo(() => parseEventNotes(event.notes), [event.notes]);
@@ -245,10 +244,12 @@ export function EventSheet({
             the body needs the taller N0-4 bottom clearance. */}
         <SheetBody fab>
           <div className="px-4 pt-2">
-            {/* Header */}
-            <div className="flex items-center gap-1">
-              <RoundIconButton label="閉じる" onClick={onClose}>
-                <X size={18} aria-hidden />
+            {/* Header: close / share / edit only, on wide 48px tap
+                targets with generous gaps so they are hard to
+                mis-tap on a phone. */}
+            <div className="flex items-center gap-2">
+              <RoundIconButton label="閉じる" large onClick={onClose}>
+                <X size={20} aria-hidden />
               </RoundIconButton>
               <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-1">
                 <span className="text-[34px] font-bold leading-none tabular-nums">
@@ -264,25 +265,19 @@ export function EventSheet({
                 </span>
               </div>
               <RoundIconButton
-                label="前のイベント"
-                disabled={!prevEvent}
-                onClick={() => prevEvent && onSelectEvent(prevEvent)}
+                label="画像で共有"
+                large
+                onClick={() => setShareOpen(true)}
               >
-                <ChevronLeft size={18} aria-hidden />
-              </RoundIconButton>
-              <RoundIconButton
-                label="次のイベント"
-                disabled={!nextEvent}
-                onClick={() => nextEvent && onSelectEvent(nextEvent)}
-              >
-                <ChevronRight size={18} aria-hidden />
+                <Share2 size={20} aria-hidden />
               </RoundIconButton>
               <RoundIconButton
                 label="イベントを編集"
+                large
                 disabled={FIXTURE_MODE}
                 onClick={onEditEvent}
               >
-                <Pencil size={18} aria-hidden />
+                <Pencil size={20} aria-hidden />
               </RoundIconButton>
             </div>
 
@@ -427,7 +422,7 @@ export function EventSheet({
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-3 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+                  <div className="mt-3 overflow-hidden rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
                     <ol>
                       {setlistRows.map((row, idx) => {
                         const isSong = row.kind === "曲";
@@ -441,7 +436,7 @@ export function EventSheet({
                             key={row.id}
                             className="border-b border-[var(--border)] last:border-b-0"
                           >
-                            <div className="grid min-h-[56px] grid-cols-[24px_40px_1fr_auto] items-center gap-2 py-1.5">
+                            <div className="list-row -mx-4 grid min-h-[56px] grid-cols-[24px_40px_1fr_auto] items-center gap-2 px-4 py-1.5">
                               {setlistNumbers[idx] != null ? (
                                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--surface-warm)] text-xs font-semibold tabular-nums text-[var(--ink-2)]">
                                   {setlistNumbers[idx]}
@@ -533,7 +528,7 @@ export function EventSheet({
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-3 rounded-[14px] bg-white px-4 py-2 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+                  <div className="mt-3 overflow-hidden rounded-[14px] bg-white px-4 py-2 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
                     <ol>
                       {scheduleDisplay.map(({ row, start }, idx) => {
                         const isOurs = row.label.includes("SONOYO");
@@ -541,7 +536,7 @@ export function EventSheet({
                         const last = idx === scheduleDisplay.length - 1;
                         return (
                           <li key={row.id}>
-                            <div className="grid min-h-[52px] grid-cols-[44px_16px_1fr_auto] gap-2">
+                            <div className="list-row -mx-4 grid min-h-[52px] grid-cols-[44px_16px_1fr_auto] gap-2 px-4">
                               <span className="pt-3 text-[13px] font-semibold tabular-nums">
                                 {start ?? "—"}
                               </span>
@@ -718,6 +713,18 @@ export function EventSheet({
             </div>
           </div>
         </div>
+      )}
+
+      {shareOpen && (
+        <ShareImageSheet
+          event={event}
+          setlistRows={setlistRows}
+          scheduleRows={scheduleRows}
+          performers={notes.performers}
+          address={notes.address}
+          price={notes.price}
+          onClose={() => setShareOpen(false)}
+        />
       )}
     </>
   );

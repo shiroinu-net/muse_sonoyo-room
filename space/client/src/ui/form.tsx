@@ -206,18 +206,16 @@ export function DiscardStrip({
   );
 }
 
-/** Delete section (DESIGN.md): a hairline, a short note on the left,
- * and a danger-soft 「削除…」 pill on the right. Confirmation goes
+/** Delete section (DESIGN.md): a hairline and a danger-soft 「削除」
+ * pill on the right — no label text beside it. Confirmation goes
  * through the centered ConfirmDialog. */
 export function DeleteSection({
-  note,
   confirmTitle,
   confirmBody,
   confirmLabel,
   onDelete,
   pending,
 }: {
-  note: string;
   confirmTitle: string;
   confirmBody?: string;
   confirmLabel: string;
@@ -226,15 +224,14 @@ export function DeleteSection({
 }) {
   const [confirming, setConfirming] = useState(false);
   return (
-    <div className="mt-6 flex items-center gap-3 border-t border-[var(--border)] pt-4">
-      <p className="flex-1 text-[13px] leading-relaxed text-[var(--dim)]">{note}</p>
+    <div className="mt-6 flex items-center justify-end border-t border-[var(--border)] pt-4">
       <button
         type="button"
         disabled={pending}
         onClick={() => setConfirming(true)}
-        className="flex min-h-[40px] shrink-0 items-center rounded-full bg-[var(--danger-soft)] px-4 text-sm font-semibold text-[var(--danger)] disabled:opacity-50"
+        className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-[var(--danger-soft)] px-5 py-2.5 text-sm font-semibold leading-[22px] text-[var(--danger)] disabled:opacity-50"
       >
-        削除…
+        <span className="block leading-[22px]">削除</span>
       </button>
       {confirming && (
         <ConfirmDialog

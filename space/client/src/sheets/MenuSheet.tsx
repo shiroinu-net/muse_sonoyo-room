@@ -55,7 +55,7 @@ export function MenuSheet({
   onUnlink: () => void;
 }) {
   const rowCls =
-    "flex min-h-[52px] w-full items-center gap-3 py-2 text-left text-[15px] disabled:opacity-40";
+    "list-row -mx-4 flex min-h-[52px] w-[calc(100%+2rem)] items-center gap-3 px-4 py-2 text-left text-[15px] disabled:opacity-40";
   const iconCls = "shrink-0 text-[var(--dim)]";
   return (
     <BottomSheet title="メニュー" hero={false} top={120} onClose={onClose}>

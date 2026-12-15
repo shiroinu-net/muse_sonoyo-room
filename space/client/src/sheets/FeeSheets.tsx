@@ -176,7 +176,6 @@ export function FeeEditForm({
         {!isNew && onDelete && (
           <div className="px-4">
             <DeleteSection
-              note="ギャラの記録を削除（イベントは残ります）"
               confirmTitle="ギャラの記録を削除しますか？"
               confirmBody="金額と状態が消えます。イベント自体は残ります。"
               confirmLabel="削除する"

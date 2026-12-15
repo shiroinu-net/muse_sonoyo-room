@@ -105,6 +105,33 @@ body {
   outline-offset: 2px;
 }
 
+/* List rows: the shell's default button hover paints its tint on
+   the button's own box only. Inside a padded card that stops the
+   tint at the card's padding — white bands at both ends of the
+   row, square corners inside the card's rounded ones — and in
+   rows where the button is only one cell of the row it tints just
+   that fragment. Rows marked .list-row therefore carry the tint
+   themselves: the row box is extended across the card's padding
+   (the -mx-4 in the markup) and the card clips it with
+   overflow-hidden, so the tint fills the row edge to edge inside
+   the rounded corners. Buttons inside a row keep their resting
+   background on hover, so no smaller tint box appears inside the
+   row, and a disabled row button stays untinted like the shell's
+   own rule. The tint is the shell default's own (currentColor
+   9%), so a hovered row reads exactly like any other control. */
+@media (hover: hover) {
+  .list-row:hover {
+    background-image: linear-gradient(
+      color-mix(in srgb, currentColor 9%, transparent),
+      color-mix(in srgb, currentColor 9%, transparent)
+    );
+  }
+  button.list-row:disabled:hover,
+  .list-row :is(button, [role="button"]):hover {
+    background-image: none;
+  }
+}
+
 /* Phone tap targets: at least 32px tall. */
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {

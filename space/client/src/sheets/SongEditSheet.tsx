@@ -174,7 +174,6 @@ export function SongEditSheet({
         {initial && onDelete && (
           <div className="px-4">
             <DeleteSection
-              note="曲リストから削除（セットリストには残るよ）"
               confirmTitle={`「${initial.title || "（無題）"}」を削除しますか？`}
               confirmBody="曲リストからだけ削除されます。セットリストには残ります。"
               confirmLabel="削除する"

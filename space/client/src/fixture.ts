@@ -309,12 +309,16 @@ function fixtureSongs(): SongRow[] {
 // captures. The middle one was edited after creation (更新 stamp);
 // the other two still read 追加. Tags overlap on purpose ("機材" on
 // two rows, "演出" on one) so tag display and the tag filter are both
-// verifiable. Verification dummies only — not the design sample ideas.
+// verifiable. Statuses cover all three states: the newest is 進行中,
+// the middle one 完了 (rendered paler in the list), and the oldest
+// carries the legacy "" (= 未着手). Verification dummies only — not
+// the design sample ideas.
 const FIXTURE_IDEAS: Array<Omit<IdeaRow, "id">> = [
   {
     title: "検証アイディア（古い）",
     detail: "これは表示確認用のダミーのアイディアです。本文の冒頭が一覧に出ることを確認するための文章です。",
     tags: "機材",
+    status: "",
     createdAt: "2026-12-01T10:00:00.000Z",
     updatedAt: "2026-12-01T10:00:00.000Z",
   },
@@ -322,6 +326,7 @@ const FIXTURE_IDEAS: Array<Omit<IdeaRow, "id">> = [
     title: "検証アイディア（新しい）",
     detail: "更新の新しい順に並ぶかを確認するためのダミーです。\n2行目も入っています。",
     tags: "機材 演出",
+    status: "進行中",
     createdAt: "2026-12-10T08:00:00.000Z",
     updatedAt: "2026-12-12T09:30:00.000Z",
   },
@@ -329,6 +334,7 @@ const FIXTURE_IDEAS: Array<Omit<IdeaRow, "id">> = [
     title: "検証アイディア（中間）",
     detail: "3件の並び順（新しい順）を確認するためのダミーです。",
     tags: "",
+    status: "完了",
     createdAt: "2026-12-08T18:45:00.000Z",
     updatedAt: "2026-12-08T18:45:00.000Z",
   },
@@ -520,6 +526,7 @@ export function createFixtureApi(): Client {
           ...i,
           detail: i.detail ?? "",
           tags: i.tags ?? "",
+          status: i.status ?? "",
           createdAt: i.createdAt ?? "",
           updatedAt: i.updatedAt ?? "",
         })),

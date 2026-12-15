@@ -503,7 +503,6 @@ export function SaleForm({
         {initial && onDelete && (
           <div className="px-4">
             <DeleteSection
-              note="販売履歴から削除"
               confirmTitle="この販売記録を削除しますか？"
               confirmBody="販売履歴から取り除かれます（シートにも反映されます）。"
               confirmLabel="削除する"
@@ -618,7 +617,6 @@ export function ProductForm({
         {initial && onDelete && (
           <div className="px-4">
             <DeleteSection
-              note="商品リストから削除（販売履歴は残ります）"
               confirmTitle={`「${productLabel(initial.name, initial.variant) || "（無題）"}」を削除しますか？`}
               confirmBody="商品リストからだけ削除されます。販売履歴は残ります。"
               confirmLabel="削除する"

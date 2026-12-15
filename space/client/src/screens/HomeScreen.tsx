@@ -4,12 +4,38 @@
 // white card, newest first. No FAB here (DESIGN.md).
 
 import { useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { ChevronRight, Folder, Plus } from "lucide-react";
 import type { Dataset, EventRow, IdeaRow } from "../lib/types";
 import { dateParts, todayLocalStr } from "../lib/format";
-import { parseTags, sortIdeas } from "../lib/ideas";
+import { ideaStatus, parseTags, sortIdeas, type IdeaStatus } from "../lib/ideas";
 import { RoundIconButton } from "../ui/RoundIconButton";
 import { FIXTURE_MODE } from "../fixture";
+
+/** Small status mark at the right end of an idea row: a colored dot
+ * plus the status label. 未着手 is quiet gray, 進行中 takes the
+ * primary indigo, 完了 the green "done" ink. */
+function IdeaStatusMark({ status }: { status: IdeaStatus }) {
+  const cls =
+    status === "進行中"
+      ? "text-[var(--primary)]"
+      : status === "完了"
+        ? "text-[var(--done-ink)]"
+        : "text-[var(--dim)]";
+  const dot =
+    status === "進行中"
+      ? "bg-[var(--primary)]"
+      : status === "完了"
+        ? "bg-[var(--done-ink)]"
+        : "bg-[var(--handle)]";
+  return (
+    <span
+      className={`flex shrink-0 items-center gap-1 text-[11px] font-semibold ${cls}`}
+    >
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {status}
+    </span>
+  );
+}
 
 export function HomeScreen({
   data,
@@ -119,6 +145,25 @@ export function HomeScreen({
         </section>
       )}
 
+      <a
+        href="https://drive.google.com/drive/folders/1S_8gulJc6SsWGRDdKvNkpZW_WRK3lc0C"
+        target="_blank"
+        rel="noreferrer"
+        aria-label="共有ドライブを開く"
+        className="list-row flex min-h-[52px] items-center gap-3 rounded-[14px] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,.05)]"
+      >
+        <Folder size={20} aria-hidden className="shrink-0 text-[var(--dim)]" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold leading-[22px]">
+            共有ドライブ
+          </span>
+          <span className="block truncate text-xs text-[var(--dim)]">
+            Google Drive
+          </span>
+        </span>
+        <ChevronRight size={18} aria-hidden className="shrink-0 text-[var(--dim)]" />
+      </a>
+
       <section aria-label="アイディア">
         <div className="flex items-center gap-2">
           <h2 className="text-[15px] font-semibold">アイディア</h2>
@@ -164,7 +209,7 @@ export function HomeScreen({
             })}
           </div>
         )}
-        <div className="mt-3 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+        <div className="mt-3 overflow-hidden rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
           {visibleIdeas.length === 0 ? (
             <p className="py-4 text-sm text-[var(--dim)]">
               {ideas.length === 0
@@ -175,6 +220,9 @@ export function HomeScreen({
             <ul>
               {visibleIdeas.map((idea) => {
                 const tags = parseTags(idea.tags);
+                const status = ideaStatus(idea);
+                const done = status === "完了";
+                const fade = done ? "opacity-60" : "";
                 return (
                   <li
                     key={idea.id}
@@ -185,18 +233,27 @@ export function HomeScreen({
                       aria-label={`${idea.title || "（無題）"}を編集`}
                       disabled={FIXTURE_MODE}
                       onClick={() => onEditIdea(idea)}
-                      className="block w-full py-3 text-left disabled:opacity-100"
+                      className="list-row -mx-4 block w-[calc(100%+2rem)] px-4 py-3 text-left disabled:opacity-100"
                     >
-                      <span className="block truncate text-[15px] font-semibold leading-[22px]">
-                        {idea.title || "（無題）"}
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={`min-w-0 flex-1 truncate text-[15px] font-semibold leading-[22px] ${fade}`}
+                        >
+                          {idea.title || "（無題）"}
+                        </span>
+                        <IdeaStatusMark status={status} />
                       </span>
                       {idea.detail && (
-                        <span className="mt-0.5 line-clamp-2 block text-[13px] leading-relaxed text-[var(--dim)]">
+                        <span
+                          className={`mt-0.5 line-clamp-2 block text-[13px] leading-relaxed text-[var(--dim)] ${fade}`}
+                        >
                           {idea.detail}
                         </span>
                       )}
                       {tags.length > 0 && (
-                        <span className="mt-1 block truncate text-xs font-semibold text-[var(--tag)]">
+                        <span
+                          className={`mt-1 block truncate text-xs font-semibold text-[var(--tag)] ${fade}`}
+                        >
                           {tags.map((t) => `#${t}`).join(" ")}
                         </span>
                       )}

@@ -297,9 +297,9 @@ export function BottomSheet({
                   <button
                     type="button"
                     onClick={onSave}
-                    className="flex min-h-[40px] items-center rounded-full bg-[var(--primary)] px-[18px] text-sm font-semibold text-white"
+                    className="inline-flex h-11 min-h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold leading-[22px] text-white"
                   >
-                    {saveLabel}
+                    <span className="block leading-[22px]">{saveLabel}</span>
                   </button>
                 ) : (
                   <span aria-hidden className="w-11" />

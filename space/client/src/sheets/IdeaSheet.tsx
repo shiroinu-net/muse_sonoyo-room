@@ -7,9 +7,17 @@
 import { useState } from "react";
 import type { IdeaRow } from "../lib/types";
 import { uid } from "../lib/format";
-import { fmtStampFull, normalizeTags, parseTags } from "../lib/ideas";
+import {
+  IDEA_STATUSES,
+  fmtStampFull,
+  ideaStatus,
+  normalizeTags,
+  parseTags,
+  type IdeaStatus,
+} from "../lib/ideas";
 import { FIELDS } from "../lib/fields";
 import { BottomSheet, SheetBody } from "../ui/BottomSheet";
+import { Segmented } from "../ui/Segmented";
 import {
   AutoTextarea,
   DeleteSection,
@@ -39,14 +47,17 @@ export function IdeaSheet({
     title: initial?.title ?? "",
     detail: initial?.detail ?? "",
     tags: initial?.tags ?? "",
+    status: (initial ? ideaStatus(initial) : "未着手") as IdeaStatus,
   };
   const [title, setTitle] = useState(init.title);
   const [detail, setDetail] = useState(init.detail);
   const [tags, setTags] = useState(init.tags);
+  const [status, setStatus] = useState<IdeaStatus>(init.status);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
-  const dirty = JSON.stringify({ title, detail, tags }) !== JSON.stringify(init);
+  const dirty =
+    JSON.stringify({ title, detail, tags, status }) !== JSON.stringify(init);
   const requestClose = () => {
     if (dirty) setConfirmingDiscard(true);
     else onClose();
@@ -70,6 +81,7 @@ export function IdeaSheet({
       title: title.trim(),
       detail: detail.trim(),
       tags: normalizeTags(tags),
+      status,
       createdAt: initial?.createdAt ? initial.createdAt : now,
       updatedAt: now,
     });
@@ -107,6 +119,14 @@ export function IdeaSheet({
             />
           </Field>
           {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
+          <Field label="ステータス">
+            <Segmented
+              label="ステータス"
+              options={IDEA_STATUSES.map((s) => ({ key: s, label: s }))}
+              value={status}
+              onChange={setStatus}
+            />
+          </Field>
           <Field label="詳細">
             <AutoTextarea
               aria-label="詳細"
@@ -154,11 +174,10 @@ export function IdeaSheet({
         {initial && onDelete && (
           <div className="px-4">
             <p className="text-xs tabular-nums text-[var(--dim)]">
-              追加 {fmtStampFull(initial.createdAt) || "—"}／更新{" "}
+              追加 {fmtStampFull(initial.createdAt) || "—"} ・ 更新{" "}
               {fmtStampFull(initial.updatedAt) || "—"}
             </p>
             <DeleteSection
-              note="このアイディアを削除"
               confirmTitle="このアイディアを削除しますか？"
               confirmBody="シートにも反映されます。"
               confirmLabel="削除する"

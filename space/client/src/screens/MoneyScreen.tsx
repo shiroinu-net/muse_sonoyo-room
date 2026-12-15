@@ -260,7 +260,7 @@ function SalesSection({
               </RoundIconButton>
             </span>
           </div>
-          <div className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+          <div className="mt-2 overflow-hidden rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
             <ul>
               {products.map((p) => {
                 const agg = aggregateByKey.get(
@@ -276,7 +276,7 @@ function SalesSection({
                       aria-label={`${productLabel(p.name, p.variant)}を編集`}
                       disabled={FIXTURE_MODE}
                       onClick={() => onEditProduct(p)}
-                      className="flex min-h-[52px] w-full items-center gap-2 py-2 text-left disabled:opacity-100"
+                      className="list-row -mx-4 flex min-h-[52px] w-[calc(100%+2rem)] items-center gap-2 px-4 py-2 text-left disabled:opacity-100"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-semibold">
@@ -328,7 +328,7 @@ function SalesSection({
               セットはまだありません。右の＋から、組み合わせとセット価格を設定できます
             </p>
           ) : (
-            <div className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+            <div className="mt-2 overflow-hidden rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
               <ul>
                 {sets.map((s) => {
                   const listTotal = setListTotal(s, products);
@@ -342,7 +342,7 @@ function SalesSection({
                         aria-label={`${s.name}を編集`}
                         disabled={FIXTURE_MODE}
                         onClick={() => onEditSet(s)}
-                        className="flex min-h-[52px] w-full items-center gap-2 py-2 text-left disabled:opacity-100"
+                        className="list-row -mx-4 flex min-h-[52px] w-[calc(100%+2rem)] items-center gap-2 px-4 py-2 text-left disabled:opacity-100"
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[15px] font-semibold">
@@ -392,7 +392,7 @@ function SalesSection({
               </p>
             </div>
           ) : (
-            <div className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+            <div className="mt-2 overflow-hidden rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
               {groups.map((g, gi) => (
                 <div
                   key={g.key}
@@ -417,7 +417,7 @@ function SalesSection({
                           aria-label={`${productLabel(s.productName, s.variant)}の販売を編集`}
                           disabled={FIXTURE_MODE}
                           onClick={() => onEditSale(s)}
-                          className="flex min-h-[36px] w-full items-center gap-2 py-1 text-left disabled:opacity-100"
+                          className="list-row -ml-[68px] flex min-h-[36px] w-[calc(100%+84px)] items-center gap-2 py-1 pl-[68px] pr-4 text-left disabled:opacity-100"
                         >
                           <span className="min-w-0 flex-1 truncate text-[13px]">
                             {s.productName
@@ -478,7 +478,7 @@ function FeesSection({
           )}
         </div>
       ) : (
-        <div className="mt-4 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+        <div className="mt-4 overflow-hidden rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
           <ul>
             {recorded.map((ev) => (
               <li
@@ -489,7 +489,7 @@ function FeesSection({
                   type="button"
                   aria-label={`${ev.title || "（無題）"}のギャラを編集`}
                   onClick={() => onEditFee(ev)}
-                  className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left"
+                  className="list-row -mx-4 flex min-h-[60px] w-[calc(100%+2rem)] items-center gap-3 px-4 py-2 text-left"
                 >
                   <span className="w-10 shrink-0 text-[13px] font-semibold tabular-nums">
                     {fmtMD(ev.date)}

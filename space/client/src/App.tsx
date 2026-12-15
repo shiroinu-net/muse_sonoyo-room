@@ -247,6 +247,9 @@ export function App() {
       case "schedule":
         if (next) openEvent(next, "schedule");
         break;
+      case "share":
+        if (next) openEvent(next, "setlist");
+        break;
       case "songs":
         setPage("songs");
         break;
@@ -669,12 +672,10 @@ export function App() {
         <EventSheet
           key={sheetOpenKey}
           event={sheetEvent}
-          events={sortedEvents}
           setlistRows={sheetSetlist}
           scheduleRows={sheetSchedule}
           initialTab={eventSheetTab}
           onClose={() => setEventSheetId(null)}
-          onSelectEvent={(ev) => setEventSheetId(ev.id)}
           onEditEvent={() =>
             setModal({ type: "event-edit", event: sheetEvent })
           }

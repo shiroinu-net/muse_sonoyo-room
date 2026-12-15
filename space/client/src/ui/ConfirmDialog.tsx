@@ -45,16 +45,16 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="flex h-11 items-center rounded-full bg-[var(--surface-warm)] px-5 text-sm font-medium"
+            className="inline-flex h-11 min-h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--surface-warm)] px-5 py-2.5 text-sm font-medium leading-[22px]"
           >
-            やめる
+            <span className="block leading-[22px]">やめる</span>
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="flex h-11 items-center rounded-full bg-[var(--danger)] px-5 text-sm font-bold text-white"
+            className="inline-flex h-11 min-h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--danger)] px-5 py-2.5 text-sm font-bold leading-[22px] text-white"
           >
-            {confirmLabel}
+            <span className="block leading-[22px]">{confirmLabel}</span>
           </button>
         </div>
       </div>

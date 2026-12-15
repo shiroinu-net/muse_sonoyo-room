@@ -67,7 +67,7 @@ export function LivesScreen({
                 {g.events.length}本
               </span>
             </div>
-            <div className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+            <div className="mt-2 overflow-hidden rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
               <ul>
                 {g.events.map((ev) => {
                   const parts = dateParts(ev.date);
@@ -80,7 +80,7 @@ export function LivesScreen({
                         type="button"
                         aria-label={`${ev.title || "（無題）"}を開く`}
                         onClick={() => onOpenEvent(ev)}
-                        className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left"
+                        className="list-row -mx-4 flex min-h-[60px] w-[calc(100%+2rem)] items-center gap-3 px-4 py-2 text-left"
                       >
                         <span className="w-8 shrink-0 text-center">
                           <span className="block text-xl font-bold leading-tight tabular-nums">

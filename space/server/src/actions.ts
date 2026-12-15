@@ -36,7 +36,7 @@ export const SONG_HEADERS = [
   "duration_min", "gear_notes", "notes",
 ];
 export const IDEA_HEADERS = [
-  "id", "title", "detail", "tags", "created_at", "updated_at",
+  "id", "title", "detail", "tags", "created_at", "updated_at", "status",
 ];
 
 const eventRow = z.object({
@@ -105,6 +105,11 @@ const ideaRow = z.object({
   // updated_at; upgradeIdeaRows fills createdAt from it).
   createdAt: z.string().max(40).default(""),
   updatedAt: z.string().max(40).default(""),
+  // Work status: "未着手" / "進行中" / "完了", stored in the sheet
+  // as-is. Defaulted "" (= 未着手) so rows written before the status
+  // column existed still parse; upgradeIdeaRows normalizes anything
+  // outside the three values back to "".
+  status: z.string().max(20).default(""),
 });
 // `songs` is the song master (one record per version of a song). It is
 // optional on purpose: datasets written before the master existed have no
@@ -245,6 +250,16 @@ function upgradeIdeaRows(raw: unknown): void {
       }
       o.tags = parts.join(" ");
     }
+    // Status: only the three known values survive; anything else
+    // (including a missing key on pre-status rows) becomes "" which
+    // the UI reads as 未着手.
+    if (
+      o.status !== "未着手" &&
+      o.status !== "進行中" &&
+      o.status !== "完了"
+    ) {
+      o.status = "";
+    }
   }
 }
 
@@ -271,9 +286,9 @@ function pullInstructions(spreadsheetId: string): string {
     `${TAB_SETLIST}: ${SETLIST_HEADERS.join(",")} → {id,eventId,position,kind,title,key,tempo,durationMin,gearNotes,notes}`,
     `${TAB_SCHEDULE}: ${SCHEDULE_HEADERS.join(",")} → {id,eventId,position,time,label,durationMin,notes}`,
     `${TAB_SONGS}: ${SONG_HEADERS.join(",")} → {id,position,title,version,key,tempo,durationMin,gearNotes,notes}`,
-    `${TAB_IDEAS}: ${IDEA_HEADERS.join(",")} → {id,title,detail,tags,createdAt,updatedAt}`,
-    `【ideas の旧ヘッダー対応】ideas タブのヘッダーが旧形式（id, position, title, body, updated_at, tags）の場合は、列名で対応付けてください: body の値を detail とし、created_at 列が無いので createdAt は updated_at の値にしてください。position は捨ててください。tags は文字列のまま（スペース区切り）です。`,
-    `読み取り時の注意: 行の末尾の空セルは省略されて返ります。不足分は空文字で補ってください。position と durationMin は数値に変換し、変換できなければ 0 にしてください。feeAmount は数値に変換してください（「¥」やカンマが含まれていたら取り除いてから変換し、変換できなければ 0）。fee_status 列が無い・空の場合は feeStatus は空文字です（＝未定）。feeRecorded は fee_recorded セルの値が TRUE または 1 のとき true、それ以外は false です。ただし fee_recorded 列自体が無いシート（列追加前のシート）では、fee_amount が 0 より大きい行、または fee_status が空でない行を feeRecorded: true としてください（既存のギャラ記入を記録として引き継ぐため）。updated_at は文字列のまま updatedAt としてください（空なら空文字）。tags 列が無いシート（列追加前のシート）では tags は空文字です。それ以外はすべて文字列です。id が空の行は捨ててください。タブが空（values なし）の場合は空配列です。`,
+    `${TAB_IDEAS}: ${IDEA_HEADERS.join(",")} → {id,title,detail,tags,createdAt,updatedAt,status}`,
+    `【ideas の旧ヘッダー対応】ideas タブのヘッダーが旧形式（id, position, title, body, updated_at, tags）の場合は、列名で対応付けてください: body の値を detail とし、created_at 列が無いので createdAt は updated_at の値にしてください。position は捨ててください。tags は文字列のまま（スペース区切り）です。status 列が無い場合は status は空文字（＝未着手）です。`,
+    `読み取り時の注意: 行の末尾の空セルは省略されて返ります。不足分は空文字で補ってください。position と durationMin は数値に変換し、変換できなければ 0 にしてください。feeAmount は数値に変換してください（「¥」やカンマが含まれていたら取り除いてから変換し、変換できなければ 0）。fee_status 列が無い・空の場合は feeStatus は空文字です（＝未定）。feeRecorded は fee_recorded セルの値が TRUE または 1 のとき true、それ以外は false です。ただし fee_recorded 列自体が無いシート（列追加前のシート）では、fee_amount が 0 より大きい行、または fee_status が空でない行を feeRecorded: true としてください（既存のギャラ記入を記録として引き継ぐため）。updated_at は文字列のまま updatedAt としてください（空なら空文字）。tags 列が無いシート（列追加前のシート）では tags は空文字です。status は「未着手」「進行中」「完了」のいずれかです。それ以外の値（空を含む）は空文字としてください（アプリ側で未着手として扱います）。それ以外はすべて文字列です。id が空の行は捨ててください。タブが空（values なし）の場合は空配列です。`,
     `変換した {events, setlist, schedule, songs, ideas} を、この後に案内されるコールバックアクションの引数 data としてそのまま渡してください（移行・新設が成功した場合も songs と ideas を含めてください）。失敗した場合は reportSyncError アクションを message 付きで呼んでください。`,
   ].join("\n");
 }
@@ -287,7 +302,7 @@ function pushInstructions(spreadsheetId: string): string {
     `${TAB_SETLIST} ヘッダー: ${JSON.stringify(SETLIST_HEADERS)} / 行: [id,eventId,position,kind,title,key,tempo,durationMin,gearNotes,notes]（position と durationMin は数値）`,
     `${TAB_SCHEDULE} ヘッダー: ${JSON.stringify(SCHEDULE_HEADERS)} / 行: [id,eventId,position,time,label,durationMin,notes]（position と durationMin は数値）`,
     `${TAB_SONGS} ヘッダー: ${JSON.stringify(SONG_HEADERS)} / 行: [id,position,title,version,key,tempo,durationMin,gearNotes,notes]（position と durationMin は数値）`,
-    `${TAB_IDEAS} ヘッダー: ${JSON.stringify(IDEA_HEADERS)} / 行: [id,title,detail,tags,createdAt,updatedAt]（すべて文字列のまま）`,
+    `${TAB_IDEAS} ヘッダー: ${JSON.stringify(IDEA_HEADERS)} / 行: [id,title,detail,tags,createdAt,updatedAt,status]（すべて文字列のまま。status は「未着手」「進行中」「完了」のいずれか、未着手は空文字でもよい）`,
     `【重要】${TAB_SONGS} タブへ書き込むのは includeSongs が true の場合だけです。includeSongs が false の場合、data.songs が含まれていても songs タブには一切触らないでください（タブを作ったり、空にしたり、書き換えたりしない）。`,
     `includeSongs が true で songs タブがまだ無い場合は、spreadsheets batchUpdate の addSheet でタブを作ってから書き込んでください。`,
     `【重要】${TAB_IDEAS} タブへ書き込むのは includeIdeas が true の場合だけです。includeIdeas が false の場合、data.ideas が含まれていても ideas タブには一切触らないでください（タブを作ったり、空にしたり、書き換えたりしない）。`,

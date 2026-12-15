@@ -244,7 +244,6 @@ export function SetForm({
         {initial && onDelete && (
           <div className="px-4">
             <DeleteSection
-              note="セットを削除（販売履歴は残ります）"
               confirmTitle={`「${initial.name || "（無題）"}」を削除しますか？`}
               confirmBody="セットの定義だけが削除されます。記録済みの販売履歴は残ります。"
               confirmLabel="削除する"

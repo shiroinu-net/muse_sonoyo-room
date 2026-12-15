@@ -5,6 +5,19 @@
 
 import type { IdeaRow } from "./types";
 
+/** The three idea statuses. Stored in the sheet as the Japanese
+ * label itself; "" (pre-status rows) reads as 未着手. */
+export const IDEA_STATUSES = ["未着手", "進行中", "完了"] as const;
+export type IdeaStatus = (typeof IDEA_STATUSES)[number];
+
+/** Normalize a stored status string: anything outside the three
+ * values (including "") is 未着手. */
+export function ideaStatus(idea: { status?: string }): IdeaStatus {
+  return idea.status === "進行中" || idea.status === "完了"
+    ? idea.status
+    : "未着手";
+}
+
 /** Split a stored tag string into tag names. Separators are spaces
  * (the storage format), with commas / 、 also accepted on input; a
  * leading "#" is stripped. De-duplicated, order preserved. */
@@ -36,12 +49,12 @@ export function sortIdeas(rows: IdeaRow[]): IdeaRow[] {
   });
 }
 
-/** "2026/12/8 22:10" in viewer-local time (idea sheet footer). */
+/** "2026年12月14日 22:10" in viewer-local time (idea sheet footer). */
 export function fmtStampFull(iso: string): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
 }
