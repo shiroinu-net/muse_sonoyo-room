@@ -625,7 +625,7 @@ export function EventSheet({
           <div
             className="mx-auto flex min-h-full w-full max-w-[720px] flex-col px-5"
             style={{
-              paddingBottom: "calc(82px + env(safe-area-inset-bottom, 0px))",
+              paddingBottom: "calc(24px + var(--bar-clear))",
             }}
           >
             <div className="flex items-center gap-3 pt-safe">

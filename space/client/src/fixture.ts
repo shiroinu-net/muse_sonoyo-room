@@ -39,7 +39,6 @@ type MerchStateResponse = ApiResponse<Client, "getMerchState">;
 type MerchDataset = NonNullable<MerchStateResponse["data"]>;
 type MerchProductRow = MerchDataset["products"][number];
 type MerchSaleRow = MerchDataset["sales"][number];
-type MerchSet = ApiResponse<Client, "getMerchSets">["sets"][number];
 
 const QUERY: URLSearchParams | null = (() => {
   if (typeof window === "undefined") return null;
@@ -415,44 +414,56 @@ const FIXTURE_STATE: StateResponse = {
   pushPending: false,
 };
 
-// Merch fixture: mixed versioned/unversioned/legacy names (5
-// products plus two set definitions) so the page's history-derived totals can be
-// checked against known numbers — 総売上 ¥20,800 / 総販売数 13.
-export const FIXTURE_PRODUCTS: Array<Omit<MerchProductRow, "id" | "position">> = [
-  { name: "ステッカー", price: 300 },
-  { name: "シンバルキーホルダー", price: 2000 },
-  { name: "シンバルピアス｜片耳", price: 3000 },
-  { name: "シンバルピアス｜両耳", price: 5000 },
-  { name: "シンバルピアス 片耳", price: 3000 },
+// Merch fixture: mirrors the merch tabs of the real main sheet (4
+// products, 5 sales) so the page's history-derived totals can be
+// checked against known numbers — 総売上 ¥15,800 / 総販売数 11.
+// The two ピアス products are now ONE product name with two
+// variations （片耳 ¥3,000 / 両耳 ¥5,000), so the per-variant
+// aggregates are visible in captures: 片耳 1個 ¥3,000, 両耳 1個
+// ¥5,000. One set is defined (通常合計 ¥5,300 → セット価格 ¥5,000)
+// so the セット block and the sale form's set mode render.
+const FIXTURE_PRODUCTS: Array<Omit<MerchProductRow, "id" | "position">> = [
+  { name: "ステッカー", variant: "", price: 300 },
+  { name: "シンバルキーホルダー", variant: "", price: 2000 },
+  { name: "シンバルピアス", variant: "片耳", price: 3000 },
+  { name: "シンバルピアス", variant: "両耳", price: 5000 },
 ];
 
-export const FIXTURE_SALES: Array<Omit<MerchSaleRow, "id" | "position">> = [
-  { date: "2026-10-30", place: "Shimmer", productName: "ステッカー", unitPrice: 300, quantity: 1, notes: "" },
-  { date: "2026-10-30", place: "Shimmer", productName: "シンバルキーホルダー", unitPrice: 2000, quantity: 2, notes: "" },
-  { date: "2026-10-30", place: "Shimmer", productName: "シンバルピアス｜両耳", unitPrice: 5000, quantity: 1, notes: "" },
-  { date: "2026-11-07", place: "Sound Pit vol.2", productName: "ステッカー", unitPrice: 300, quantity: 5, notes: "マグマカイロ付き" },
-  { date: "2026-12-12", place: "", productName: "シンバルピアス｜片耳", unitPrice: 3000, quantity: 1, notes: "" },
-  { date: "2026-10-30", place: "Shimmer", productName: "シンバルピアス 片耳", unitPrice: 2000, quantity: 1, notes: "旧形式・割引" },
+const FIXTURE_SALES: Array<Omit<MerchSaleRow, "id" | "position">> = [
+  { date: "2026-10-30", place: "Shimmer", productName: "ステッカー", variant: "", unitPrice: 300, quantity: 1, notes: "" },
+  { date: "2026-10-30", place: "Shimmer", productName: "シンバルキーホルダー", variant: "", unitPrice: 2000, quantity: 3, notes: "" },
+  { date: "2026-10-30", place: "Shimmer", productName: "シンバルピアス", variant: "両耳", unitPrice: 5000, quantity: 1, notes: "" },
+  { date: "2026-11-07", place: "Sound Pit vol.2", productName: "ステッカー", variant: "", unitPrice: 300, quantity: 5, notes: "マグマカイロ付き" },
+  { date: "2026-12-12", place: "", productName: "シンバルピアス", variant: "片耳", unitPrice: 3000, quantity: 1, notes: "" },
 ];
 
-export const FIXTURE_SETS: MerchSet[] = [
-  { id: "fx-set-1", position: 0, name: "ピアス両耳＋ステッカー", price: 5000, items: [{ productName: "シンバルピアス｜両耳", qty: 1 }, { productName: "ステッカー", qty: 1 }] },
-  { id: "fx-set-2", position: 1, name: "ステッカー3枚", price: 800, items: [{ productName: "ステッカー", qty: 3 }] },
+type MerchSetRow = NonNullable<MerchDataset["sets"]>[number];
+const FIXTURE_SETS: Array<Omit<MerchSetRow, "id" | "position">> = [
+  {
+    name: "ピアス両耳＋ステッカー セット",
+    price: 5000,
+    items: [
+      { productName: "シンバルピアス", variant: "両耳", quantity: 1 },
+      { productName: "ステッカー", variant: "", quantity: 1 },
+    ],
+  },
 ];
 
-export function buildFixtureMerchDataset(): MerchDataset {
+function buildFixtureMerchDataset(): MerchDataset {
   return {
     products: FIXTURE_PRODUCTS.map((p, i) => ({
       ...p,
       id: `mp_${i + 1}`,
       position: i + 1,
     })),
-    sales: [...FIXTURE_SALES,
-      { date: "2026-12-12", place: "", productName: "ステッカー", unitPrice: 283, quantity: 1, notes: "［セット：ピアス両耳＋ステッカー#fx0001］" },
-      { date: "2026-12-12", place: "", productName: "シンバルピアス｜両耳", unitPrice: 4717, quantity: 1, notes: "［セット：ピアス両耳＋ステッカー#fx0001］" },
-    ].map((s, i) => ({
+    sales: FIXTURE_SALES.map((s, i) => ({
       ...s,
       id: `ms_${i + 1}`,
+      position: i + 1,
+    })),
+    sets: FIXTURE_SETS.map((s, i) => ({
+      ...s,
+      id: `st_${i + 1}`,
       position: i + 1,
     })),
   };
@@ -478,7 +489,6 @@ const FIXTURE_MERCH_STATE: MerchStateResponse = {
 // resets it to the seed dataset above.
 let fixtureData: Dataset = buildFixtureDataset();
 let fixtureMerchData: MerchDataset = buildFixtureMerchDataset();
-let fixtureSets: MerchSet[] = structuredClone(FIXTURE_SETS);
 
 /**
  * Fake API for fixture mode. getState returns the in-memory fixture
@@ -527,14 +537,26 @@ export function createFixtureApi(): Client {
     confirmPushed: ok,
     reportSyncError: ok,
     unlinkSheet: ok,
-    getMerchSets: async () => ({ sets: fixtureSets }),
-    saveMerchSets: async ({ sets }) => { fixtureSets = structuredClone(sets); return { ok: true as const }; },
     getMerchState: async () => ({ ...FIXTURE_MERCH_STATE, data: fixtureMerchData }),
     requestMerchPull: ok,
     applyMerchPulledData: ok,
     saveMerchData: async (args) => {
-      fixtureMerchData = args.data;
-      if (args.sets) fixtureSets = structuredClone(args.sets);
+      // Fill the defaulted fields the request type leaves optional
+      // (variant on products/sales/set items), like saveData does.
+      fixtureMerchData = {
+        products: args.data.products.map((p) => ({
+          ...p,
+          variant: p.variant ?? "",
+        })),
+        sales: args.data.sales.map((s) => ({
+          ...s,
+          variant: s.variant ?? "",
+        })),
+        sets: args.data.sets?.map((s) => ({
+          ...s,
+          items: s.items.map((i) => ({ ...i, variant: i.variant ?? "" })),
+        })),
+      };
       return { ok: true as const };
     },
     requestMerchPush: ok,

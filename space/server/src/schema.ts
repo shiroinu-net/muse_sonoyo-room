@@ -1,6 +1,6 @@
-// App-DB schema. The Google Spreadsheet is the source of truth for sheet
-// content. Cache/link/sync tables mirror it; merch_set holds independent,
-// app-owned set definitions.
+// App-DB schema. The Google Spreadsheet is the source of truth for all
+// content; these tables hold only the link pointer to that sheet, a cache
+// snapshot of its contents, a pending push payload, and sync status.
 
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -54,15 +54,5 @@ export const merchCache = sqliteTable("merch_cache", {
 export const merchPushPayload = sqliteTable("merch_push_payload", {
   id: integer("id").primaryKey(),
   dataJson: text("data_json").notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-});
-
-// App-owned definitions: independent of sheet caches and unlinking.
-export const merchSet = sqliteTable("merch_set", {
-  id: text("id").primaryKey(),
-  position: integer("position").notNull(),
-  name: text("name").notNull(),
-  price: integer("price").notNull(),
-  itemsJson: text("items_json").notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });

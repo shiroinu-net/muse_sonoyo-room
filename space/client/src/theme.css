@@ -66,6 +66,18 @@
   --ink-2: #3a3a3c;
   --handle: #c7c7cc;
   --handle-hero: #b8b7d0;
+  /* Bottom-bar clearance, counted ONCE. The Muse shell reports its
+     bottom bar two ways at once: the --bottom-padding host variable
+     (the SDK root pads by max(--bottom-padding, safe-area)), and —
+     on the real device — an enlarged env(safe-area-inset-bottom)
+     (~76px measured on the user's iPhone, vs the bar's top edge
+     ~83px from the screen bottom). They are two measures of the
+     SAME bar, so anything pinned or padded at the bottom takes the
+     max, never the sum: the old "82px + env(...)" stacked a fixed
+     bar allowance on top of an inset that already contained the
+     bar, which floated the FAB ~158px off the screen bottom,
+     mid-card. Fixed controls sit 16px above this clearance. */
+  --bar-clear: max(var(--bottom-padding, 0px), env(safe-area-inset-bottom, 0px));
   --sync-ok: #2f8f5b;
   --radius: 14px;
   --radius-card: 14px;

@@ -36,14 +36,6 @@ export function sortIdeas(rows: IdeaRow[]): IdeaRow[] {
   });
 }
 
-/** "M/D" in viewer-local time for an ISO timestamp ("" when invalid). */
-export function fmtStampMD(iso: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
-
 /** "2026/12/8 22:10" in viewer-local time (idea sheet footer). */
 export function fmtStampFull(iso: string): string {
   if (!iso) return "";
@@ -52,14 +44,4 @@ export function fmtStampFull(iso: string): string {
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
-}
-
-/** The list row's right-end stamp: 「更新 M/D」 when the idea was edited
- * after creation, 「追加 M/D」 while it is still as-created. Legacy
- * rows whose createdAt was backfilled from updatedAt read as 追加. */
-export function ideaStamp(idea: IdeaRow): string {
-  const edited = idea.createdAt !== "" && idea.updatedAt !== idea.createdAt;
-  const md = fmtStampMD(edited ? idea.updatedAt : idea.createdAt || idea.updatedAt);
-  if (!md) return "";
-  return `${edited ? "更新" : "追加"} ${md}`;
 }

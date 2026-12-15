@@ -14,13 +14,12 @@ import type {
   MerchDataset,
   MerchProductRow,
   MerchSaleRow,
+  MerchSetRow,
   MerchState,
-  MerchSet,
   MoneySection,
 } from "../lib/types";
-import { groupSetSales, parseSetMark, type SetSaleGroup } from "../lib/merchSets";
-import { aggregateSales, splitProductName } from "../lib/merch";
 import { fmtMD, fmtYen } from "../lib/format";
+import { productKey, productLabel, setListTotal } from "../lib/merch";
 import { Segmented } from "../ui/Segmented";
 import { Fab } from "../ui/Fab";
 import { RoundIconButton } from "../ui/RoundIconButton";
@@ -30,12 +29,13 @@ export function MoneyScreen({
   section,
   onSectionChange,
   merch,
-  sets, onNewSet, onEditSet, onEditSetSale,
   events,
   onNewSale,
   onEditSale,
   onNewProduct,
   onEditProduct,
+  onNewSet,
+  onEditSet,
   onEditFee,
   onAddFee,
   onPull,
@@ -45,15 +45,13 @@ export function MoneyScreen({
   section: MoneySection;
   onSectionChange: (s: MoneySection) => void;
   merch: MerchState | undefined;
-  sets: MerchSet[];
-  onNewSet: () => void;
-  onEditSet: (set: MerchSet) => void;
-  onEditSetSale: (group: SetSaleGroup) => void;
   events: EventRow[];
   onNewSale: () => void;
   onEditSale: (sale: MerchSaleRow) => void;
   onNewProduct: () => void;
   onEditProduct: (product: MerchProductRow) => void;
+  onNewSet: () => void;
+  onEditSet: (set: MerchSetRow) => void;
   onEditFee: (event: EventRow) => void;
   onAddFee: () => void;
   onPull: () => void;
@@ -75,11 +73,12 @@ export function MoneyScreen({
       {section === "sales" ? (
         <SalesSection
           merch={merch}
-          sets={sets} onNewSet={onNewSet} onEditSet={onEditSet} onEditSetSale={onEditSetSale}
           onNewSale={onNewSale}
           onEditSale={onEditSale}
           onNewProduct={onNewProduct}
           onEditProduct={onEditProduct}
+          onNewSet={onNewSet}
+          onEditSet={onEditSet}
           onPull={onPull}
           onPushRetry={onPushRetry}
           pullPending={pullPending}
@@ -93,24 +92,23 @@ export function MoneyScreen({
 
 function SalesSection({
   merch,
-  sets, onNewSet, onEditSet, onEditSetSale,
   onNewSale,
   onEditSale,
   onNewProduct,
   onEditProduct,
+  onNewSet,
+  onEditSet,
   onPull,
   onPushRetry,
   pullPending,
 }: {
   merch: MerchState | undefined;
-  sets: MerchSet[];
-  onNewSet: () => void;
-  onEditSet: (set: MerchSet) => void;
-  onEditSetSale: (group: SetSaleGroup) => void;
   onNewSale: () => void;
   onEditSale: (sale: MerchSaleRow) => void;
   onNewProduct: () => void;
   onEditProduct: (product: MerchProductRow) => void;
+  onNewSet: () => void;
+  onEditSet: (set: MerchSetRow) => void;
   onPull: () => void;
   onPushRetry: () => void;
   pullPending: boolean;
@@ -121,7 +119,23 @@ function SalesSection({
       [...(data?.products ?? [])].sort((a, b) => a.position - b.position),
     [data?.products],
   );
-  const aggregateByName = useMemo(() => aggregateSales(data?.sales ?? []), [data?.sales]);
+  const sets = useMemo(
+    () => [...(data?.sets ?? [])].sort((a, b) => a.position - b.position),
+    [data?.sets],
+  );
+  // Aggregates are per product AND variant (name + variant key):
+  // バリエーション別に販売数・売上を分けて集計する。
+  const aggregateByKey = useMemo(() => {
+    const map = new Map<string, { count: number; amount: number }>();
+    for (const s of data?.sales ?? []) {
+      const key = productKey(s.productName, s.variant);
+      const cur = map.get(key) ?? { count: 0, amount: 0 };
+      cur.count += s.quantity;
+      cur.amount += s.unitPrice * s.quantity;
+      map.set(key, cur);
+    }
+    return map;
+  }, [data?.sales]);
   const totalAmount = (data?.sales ?? []).reduce(
     (s, r) => s + r.unitPrice * r.quantity,
     0,
@@ -236,10 +250,10 @@ function SalesSection({
             {/* fig's ruling (Issue #4): product add lives in the round
                 + beside the 商品 heading (36px face / 44px target),
                 not in a text row at the card's end. */}
-            <span className="ml-auto flex items-center gap-2">
-              <button type="button" onClick={onNewSet} className="min-h-11 px-2 text-[13px] text-[var(--dim)]">＋セット</button>
+            <span className="ml-auto flex">
               <RoundIconButton
                 label="商品を追加"
+                disabled={FIXTURE_MODE}
                 onClick={onNewProduct}
               >
                 <Plus size={18} aria-hidden />
@@ -249,8 +263,9 @@ function SalesSection({
           <div className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
             <ul>
               {products.map((p) => {
-                const agg = aggregateByName.get(p.name);
-                const { base, version } = splitProductName(p.name);
+                const agg = aggregateByKey.get(
+                  productKey(p.name, p.variant),
+                );
                 return (
                   <li
                     key={p.id}
@@ -258,20 +273,31 @@ function SalesSection({
                   >
                     <button
                       type="button"
-                      aria-label={`${[base, version].filter(Boolean).join(" ")}を編集`}
+                      aria-label={`${productLabel(p.name, p.variant)}を編集`}
+                      disabled={FIXTURE_MODE}
                       onClick={() => onEditProduct(p)}
                       className="flex min-h-[52px] w-full items-center gap-2 py-2 text-left disabled:opacity-100"
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-semibold">
-                          {base || "（無題）"}
+                          {p.name || "（無題）"}
+                          {p.variant && (
+                            <span className="font-normal text-[var(--dim)]">
+                              （{p.variant}）
+                            </span>
+                          )}
                         </span>
-                        <span className="mt-0.5 block truncate text-xs tabular-nums text-[var(--dim)]">
-                          {[version, fmtYen(p.price), `${agg?.count ?? 0}個`].filter(Boolean).join(" ・ ")}
+                        <span className="mt-0.5 block text-xs tabular-nums text-[var(--dim)]">
+                          {agg?.count ?? 0}個
                         </span>
                       </span>
-                      <span className="shrink-0 text-[15px] font-semibold tabular-nums">
-                        {fmtYen(agg?.amount ?? 0)}
+                      <span className="shrink-0 text-right">
+                        <span className="block text-[15px] font-semibold tabular-nums">
+                          {fmtYen(p.price)}
+                        </span>
+                        <span className="mt-0.5 block text-xs tabular-nums text-[var(--dim)]">
+                          売上 {fmtYen(agg?.amount ?? 0)}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -280,34 +306,74 @@ function SalesSection({
             </ul>
           </div>
 
-          {sets.length > 0 && (
-            <>
-              <h2 className="mt-6 text-[13px] font-semibold text-[var(--ink-2)]">セット</h2>
-              <ul className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
-                {sets.map((set) => {
-                  const count = groupSetSales(data?.sales ?? [])
-                    .filter((g) => g.kind === "set" && g.setName === set.name).length;
-                  const missing = set.items.some((i) => !products.some((p) => p.name === i.productName));
-                  const summary = set.items.map((i) => {
-                    const n = splitProductName(i.productName);
-                    return (n.version || n.base) + (i.qty > 1 ? `×${i.qty}` : "");
-                  }).join("・");
+          <div className="mt-6 flex items-center gap-2">
+            <h2 className="text-[13px] font-semibold text-[var(--ink-2)]">
+              セット
+            </h2>
+            <span className="text-xs tabular-nums text-[var(--dim)]">
+              {sets.length}種類
+            </span>
+            <span className="ml-auto flex">
+              <RoundIconButton
+                label="セットを追加"
+                disabled={FIXTURE_MODE}
+                onClick={onNewSet}
+              >
+                <Plus size={18} aria-hidden />
+              </RoundIconButton>
+            </span>
+          </div>
+          {sets.length === 0 ? (
+            <p className="mt-2 text-[13px] text-[var(--dim)]">
+              セットはまだありません。右の＋から、組み合わせとセット価格を設定できます
+            </p>
+          ) : (
+            <div className="mt-2 rounded-[14px] bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+              <ul>
+                {sets.map((s) => {
+                  const listTotal = setListTotal(s, products);
                   return (
-                    <li key={set.id}>
-                      <button type="button" onClick={() => onEditSet(set)}
-                        aria-label={`${set.name}を編集`}
-                        className="min-h-[52px] w-full min-w-0 py-2 text-left">
-                        <span className="block truncate text-[15px] font-semibold">{set.name}</span>
-                        <span className="mt-0.5 block truncate text-xs text-[var(--dim)]">
-                          {[summary, fmtYen(set.price), `販売${count}回`].join(" ・ ")}
-                          {missing && " ・ 商品が見つかりません"}
+                    <li
+                      key={s.id}
+                      className="border-b border-[var(--border)] last:border-b-0"
+                    >
+                      <button
+                        type="button"
+                        aria-label={`${s.name}を編集`}
+                        disabled={FIXTURE_MODE}
+                        onClick={() => onEditSet(s)}
+                        className="flex min-h-[52px] w-full items-center gap-2 py-2 text-left disabled:opacity-100"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-semibold">
+                            {s.name || "（無題）"}
+                          </span>
+                          <span className="mt-0.5 block truncate text-xs text-[var(--dim)]">
+                            {s.items
+                              .map(
+                                (i) =>
+                                  productLabel(i.productName, i.variant) +
+                                  (i.quantity > 1 ? ` ×${i.quantity}` : ""),
+                              )
+                              .join(" ＋ ")}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="block text-[15px] font-semibold tabular-nums">
+                            {fmtYen(s.price)}
+                          </span>
+                          {listTotal > s.price && (
+                            <span className="block text-xs font-semibold tabular-nums text-[var(--done-ink)]">
+                              {fmtYen(listTotal - s.price)}お得
+                            </span>
+                          )}
                         </span>
                       </button>
                     </li>
                   );
                 })}
               </ul>
-            </>
+            </div>
           )}
 
           <div className="mt-6 flex items-baseline gap-2">
@@ -315,7 +381,7 @@ function SalesSection({
               販売履歴
             </h2>
             <span className="text-xs tabular-nums text-[var(--dim)]">
-              {groupSetSales(data?.sales ?? []).length}件
+              {(data?.sales ?? []).length}件
             </span>
           </div>
           {groups.length === 0 ? (
@@ -344,31 +410,32 @@ function SalesSection({
                     </span>
                   </div>
                   <ul className="pb-2 pl-[52px]">
-                    {groupSetSales(g.items).map((item) => {
-                      const sale = item.rows[0]!;
-                      const isSet = item.kind === "set";
-                      const title = isSet
-                        ? `${item.setName} ${item.setQuantity == null ? "数量不明" : `×${item.setQuantity}`}`
-                        : `${Object.values(splitProductName(sale.productName)).filter(Boolean).join(" ・ ")}${sale.quantity > 1 ? ` ×${sale.quantity}` : ""}`;
-                      const contents = [...new Set(item.rows.map((r) =>
-                        Object.values(splitProductName(r.productName)).filter(Boolean).join(" "),
-                      ))].join(" ・ ");
-                      const notes = isSet ? parseSetMark(sale.notes)?.rest : sale.notes;
-                      return (
-                        <li key={sale.id}>
-                          <button type="button" aria-label={`${title}の販売を編集`}
-                            onClick={() => isSet ? onEditSetSale(item) : onEditSale(sale)}
-                            className="flex min-h-[44px] w-full items-center gap-2 py-1 text-left">
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[13px]">{title || "（商品名なし）"}</span>
-                              {isSet && <span className="block truncate text-xs text-[var(--dim)]">{contents}</span>}
-                              {notes && <span className="block truncate text-xs text-[var(--dim)]">{notes}</span>}
-                            </span>
-                            <span className="shrink-0 text-[13px] tabular-nums">{fmtYen(item.amount)}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
+                    {g.items.map((s) => (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          aria-label={`${productLabel(s.productName, s.variant)}の販売を編集`}
+                          disabled={FIXTURE_MODE}
+                          onClick={() => onEditSale(s)}
+                          className="flex min-h-[36px] w-full items-center gap-2 py-1 text-left disabled:opacity-100"
+                        >
+                          <span className="min-w-0 flex-1 truncate text-[13px]">
+                            {s.productName
+                              ? productLabel(s.productName, s.variant)
+                              : "（商品名なし）"}
+                            {s.quantity > 1 && ` ×${s.quantity}`}
+                            {s.notes && (
+                              <span className="text-[var(--dim)]">
+                                （{s.notes}）
+                              </span>
+                            )}
+                          </span>
+                          <span className="shrink-0 text-[13px] tabular-nums">
+                            {fmtYen(s.unitPrice * s.quantity)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
                   </ul>
                 </div>
               ))}

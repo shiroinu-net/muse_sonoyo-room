@@ -17,7 +17,7 @@ import type {
   MerchDataset,
   MerchProductRow,
   MerchSaleRow,
-  MerchSet,
+  MerchSetRow,
   MoneySection,
   Page,
   ScheduleRow,
@@ -25,9 +25,6 @@ import type {
   SongRow,
 } from "./lib/types";
 import { renumber, todayLocalStr, uid } from "./lib/format";
-import { groupSetSales, replaceSaleRows, type SetSaleGroup } from "./lib/merchSets";
-import { SetForm } from "./sheets/SetForm";
-import { renameProductSales } from "./lib/merch";
 import { parseTags, sortIdeas } from "./lib/ideas";
 import {
   buildPastSongGroups,
@@ -55,6 +52,7 @@ import { SetlistForm } from "./sheets/SetlistForm";
 import { MasterSongsPicker, PastSongsPicker } from "./sheets/SongPickers";
 import { FeeEditForm, FeeEventPicker } from "./sheets/FeeSheets";
 import { ProductForm, SaleForm } from "./sheets/SaleForm";
+import { SetForm } from "./sheets/SetForm";
 
 type ModalState =
   | { type: "event-new" }
@@ -71,8 +69,7 @@ type ModalState =
   | { type: "product-new" }
   | { type: "product-edit"; product: MerchProductRow }
   | { type: "set-new" }
-  | { type: "set-edit"; set: MerchSet }
-  | { type: "sale-set"; group: SetSaleGroup }
+  | { type: "set-edit"; set: MerchSetRow }
   | { type: "sale-new" }
   | { type: "sale-edit"; sale: MerchSaleRow }
   | { type: "idea-new" }
@@ -348,47 +345,14 @@ export function App() {
         : false;
     },
   });
-  const setsQueryKey = FIXTURE_MODE ? ["merch-sets", "fixture"] : ["merch-sets"];
-  const setsQuery = useQuery({ queryKey: setsQueryKey, queryFn: () => api.getMerchSets({}) });
-  const merchSets = setsQuery.data?.sets ?? [];
-  const setsSaveMut = useMutation({
-    mutationFn: (sets: MerchSet[]) => api.saveMerchSets({ sets }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: setsQueryKey }),
-    onError: onErr,
-  });
   const merchState = merchQuery.data;
   const merchData: MerchDataset = merchState?.data ?? { products: [], sales: [] };
-  const merchFixtureApplied = useRef(false);
-  useEffect(() => {
-    if (!FIXTURE_MODE || merchFixtureApplied.current || !merchState?.data) return;
-    merchFixtureApplied.current = true;
-    const modalName = FIXTURE_VIEW.modal;
-    if (modalName === "sale-new" || FIXTURE_VIEW.sale === "new") {
-      setPage("money");
-      setModal({ type: "sale-new" });
-    } else if (modalName === "set-new") {
-      setPage("money"); setModal({ type: "set-new" });
-    } else if (modalName?.startsWith("sale-set:")) {
-      const group = groupSetSales(merchState.data.sales).find((g) => g.kind === "set" && g.groupId === modalName.slice(9));
-      if (group?.kind === "set") { setPage("money"); setModal({ type: "sale-set", group }); }
-    } else if (modalName?.startsWith("product-edit:")) {
-      const position = Number(modalName.slice("product-edit:".length));
-      const product = merchState.data.products.find((p) => p.position === position);
-      if (product) {
-        setPage("money");
-        setModal({ type: "product-edit", product });
-      }
-    }
-  }, [merchState?.data]);
   const invalidateMerch = () =>
     queryClient.invalidateQueries({ queryKey: merchQueryKey });
   const merchSaveMut = useMutation({
-    mutationFn: async (next: MerchDataset & { sets?: MerchSet[] }) =>
-      await api.saveMerchData({ data: { products: next.products, sales: next.sales }, sets: next.sets }),
-    onSuccess: () => {
-      invalidateMerch();
-      queryClient.invalidateQueries({ queryKey: setsQueryKey });
-    },
+    mutationFn: async (next: MerchDataset) =>
+      await api.saveMerchData({ data: next }),
+    onSuccess: invalidateMerch,
     onError: onErr,
     onSettled: invalidateMerch,
   });
@@ -404,11 +368,16 @@ export function App() {
     onSettled: invalidateMerch,
   });
   const saveMerch = (next: MerchDataset) => {
+    // Sets ride along on every merch save: a caller that does not
+    // mention sets keeps the current definitions (the server also
+    // preserves them when the field is absent entirely).
+    const sets = next.sets ?? merchData.sets ?? [];
     merchSaveMut.mutate({
       products: renumber(
         [...next.products].sort((a, b) => a.position - b.position),
       ),
-      sales: renumber(next.sales),
+      sales: renumber([...next.sales].sort((a, b) => a.position - b.position)),
+      sets: renumber([...sets].sort((a, b) => a.position - b.position)),
     });
   };
 
@@ -496,14 +465,16 @@ export function App() {
         <div className={CONTAINER}>
           <div className="flex items-start gap-2 pt-2">
             <div className="min-w-0 flex-1">
-              <h1 className="text-[22px] font-bold leading-[30px]">
-                {linked ? PAGE_TITLES[page] : "SONOYO部屋"}
-              </h1>
-              {linked && page === "home" && (
-                <div className="mt-0.5">
-                  <SyncStatus state={state} />
-                </div>
-              )}
+              <div className="flex items-center gap-2">
+                <h1 className="min-w-0 truncate text-[22px] font-bold leading-[30px]">
+                  {linked ? PAGE_TITLES[page] : "SONOYO部屋"}
+                </h1>
+                {linked && page === "home" && (
+                  <span className="shrink-0 pt-0.5">
+                    <SyncStatus state={state} />
+                  </span>
+                )}
+              </div>
             </div>
             {linked && (
               <RoundIconButton label="メニュー" onClick={() => setMenuOpen(true)}>
@@ -540,7 +511,10 @@ export function App() {
       <main
         className={CONTAINER}
         style={{
-          paddingBottom: "calc(168px + env(safe-area-inset-bottom, 0px))",
+          // Scroll clearance: --bar-clear (the Muse bar, counted
+          // once) + 16px gap + the 56px FAB + 24px breathing room,
+          // so the last row can scroll out from behind the FAB.
+          paddingBottom: "calc(96px + var(--bar-clear))",
         }}
       >
         {stateQuery.isPending && (
@@ -674,15 +648,13 @@ export function App() {
             section={moneySection}
             onSectionChange={setMoneySection}
             merch={merchState}
-            sets={merchSets}
-            onNewSet={() => { if (setsQuery.isSuccess && !setsSaveMut.isPending) setModal({ type: "set-new" }); }}
-            onEditSet={(set) => { if (!setsSaveMut.isPending) setModal({ type: "set-edit", set }); }}
-            onEditSetSale={(group) => setModal({ type: "sale-set", group })}
             events={data.events}
             onNewSale={() => setModal({ type: "sale-new" })}
             onEditSale={(sale) => setModal({ type: "sale-edit", sale })}
             onNewProduct={() => setModal({ type: "product-new" })}
             onEditProduct={(product) => setModal({ type: "product-edit", product })}
+            onNewSet={() => setModal({ type: "set-new" })}
+            onEditSet={(set) => setModal({ type: "set-edit", set })}
             onEditFee={(event) => setModal({ type: "fee-edit", event })}
             onAddFee={() => setModal({ type: "fee-picker" })}
             onPull={() => merchPullMut.mutate()}
@@ -1054,31 +1026,15 @@ export function App() {
       {(modal?.type === "product-new" || modal?.type === "product-edit") && (
         <ProductForm
           initial={modal.type === "product-edit" ? modal.product : null}
-          products={merchData.products}
-          sales={merchData.sales}
-          usedBySets={modal.type === "product-edit" ? merchSets.filter((set) => set.items.some((i) => i.productName === modal.product.name)).map((s) => s.name) : []}
           onClose={() => setModal(null)}
-          onSave={async (product, options) => {
-            if (!setsQuery.isSuccess || setsSaveMut.isPending || merchSaveMut.isPending) {
-              setNotice("セットを読み込み・保存中です。しばらくしてから保存してください");
-              return;
-            }
-            const sets = options.renameSalesFrom ? merchSets.map((set) => ({
-              ...set,
-              items: set.items.map((item) => item.productName === options.renameSalesFrom
-                ? { ...item, productName: product.name } : item),
-            })) : undefined;
-            const next = {
-              products: renumber(merchData.products.some((p) => p.id === product.id)
-                ? merchData.products.map((p) => p.id === product.id ? product : p)
-                : [...merchData.products, product]),
-              sales: renumber(renameProductSales(merchData.sales, options.renameSalesFrom, product.name)),
-              sets,
-            };
-            try {
-              await merchSaveMut.mutateAsync(next);
-              setModal(null);
-            } catch { /* Mutation displays the error and preserves the form. */ }
+          onSave={(product) => {
+            saveMerch({
+              ...merchData,
+              products: merchData.products.some((p) => p.id === product.id)
+                ? merchData.products.map((p) => (p.id === product.id ? product : p))
+                : [...merchData.products, product],
+            });
+            setModal(null);
           }}
           onDelete={
             modal.type === "product-edit"
@@ -1100,33 +1056,52 @@ export function App() {
       {(modal?.type === "set-new" || modal?.type === "set-edit") && (
         <SetForm
           initial={modal.type === "set-edit" ? modal.set : null}
-          sets={merchSets}
           products={merchData.products}
-          pending={setsSaveMut.isPending}
           onClose={() => setModal(null)}
           onSave={(set) => {
-            if (setsSaveMut.isPending) return;
-            const next = merchSets.some((s) => s.id === set.id)
-              ? merchSets.map((s) => s.id === set.id ? set : s)
-              : [...merchSets, set];
-            setsSaveMut.mutate(next, { onSuccess: () => setModal(null) });
-          }}
-          onDelete={modal.type === "set-edit" ? () => {
-            if (setsSaveMut.isPending) return;
-            setsSaveMut.mutate(merchSets.filter((s) => s.id !== modal.set.id), {
-              onSuccess: () => setModal(null),
+            const current = merchData.sets ?? [];
+            saveMerch({
+              ...merchData,
+              sets: current.some((s) => s.id === set.id)
+                ? current.map((s) => (s.id === set.id ? set : s))
+                : [...current, set],
             });
-          } : undefined}
+            setModal(null);
+          }}
+          onDelete={
+            modal.type === "set-edit"
+              ? () => {
+                  saveMerch({
+                    ...merchData,
+                    sets: (merchData.sets ?? []).filter(
+                      (s) => s.id !== modal.set.id,
+                    ),
+                  });
+                  setModal(null);
+                }
+              : undefined
+          }
+          deletePending={merchSaveMut.isPending}
         />
       )}
 
-      {(modal?.type === "sale-new" || modal?.type === "sale-edit" || modal?.type === "sale-set") && (
+      {(modal?.type === "sale-new" || modal?.type === "sale-edit") && (
         <SaleForm
-          initial={modal.type === "sale-edit" ? modal.sale : modal.type === "sale-set" ? modal.group.rows[0]! : null}
-          sets={merchSets}
-          existingGroupIds={groupSetSales(merchData.sales).flatMap((g) => g.kind === "set" ? [g.groupId] : [])}
-          initialGroup={modal.type === "sale-set" ? modal.group : undefined}
+          initial={modal.type === "sale-edit" ? modal.sale : null}
           products={merchData.products}
+          sets={merchData.sets ?? []}
+          onSaveSet={(rows, replaceId) => {
+            saveMerch({
+              ...merchData,
+              sales: [
+                ...(replaceId
+                  ? merchData.sales.filter((s) => s.id !== replaceId)
+                  : merchData.sales),
+                ...rows,
+              ],
+            });
+            setModal(null);
+          }}
           placeSuggestions={[
             ...new Set([
               ...data.events.map((e) => e.title).filter(Boolean),
@@ -1135,13 +1110,6 @@ export function App() {
           ]}
           onClose={() => setModal(null)}
           onSave={(sale) => {
-            if ("setRows" in sale) {
-              const ids = modal.type === "sale-set" ? modal.group.rows.map((r) => r.id)
-                : modal.type === "sale-edit" ? [modal.sale.id] : [];
-              saveMerch({ ...merchData, sales: replaceSaleRows(merchData.sales, ids, sale.setRows) });
-              setModal(null);
-              return;
-            }
             saveMerch(
               modal.type === "sale-edit"
                 ? {
@@ -1153,10 +1121,7 @@ export function App() {
             setModal(null);
           }}
           onDelete={
-            modal.type === "sale-set" ? () => {
-              saveMerch({ ...merchData, sales: replaceSaleRows(merchData.sales, modal.group.rows.map((r) => r.id), []) });
-              setModal(null);
-            } : modal.type === "sale-edit"
+            modal.type === "sale-edit"
               ? () => {
                   saveMerch({
                     ...merchData,

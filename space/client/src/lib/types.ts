@@ -14,6 +14,8 @@ export type MerchState = ApiResponse<typeof api, "getMerchState">;
 export type MerchDataset = NonNullable<MerchState["data"]>;
 export type MerchProductRow = MerchDataset["products"][number];
 export type MerchSaleRow = MerchDataset["sales"][number];
+export type MerchSetRow = NonNullable<MerchDataset["sets"]>[number];
+export type MerchSetItem = MerchSetRow["items"][number];
 
 export const FEE_STATUSES = ["未定", "確定", "受領済"] as const;
 
@@ -24,5 +26,3 @@ export const SCHEDULE_KINDS = ["入り", "サウンドチェック", "本番", "
 /** Page-level routes of the rebuilt shell. */
 export type Page = "home" | "lives" | "songs" | "money";
 export type MoneySection = "sales" | "fees";
-
-export type MerchSet = ApiResponse<typeof api, "getMerchSets">["sets"][number];

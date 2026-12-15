@@ -7,9 +7,10 @@
 //   gray handle; the caller renders its own header inside.
 // Content scrolls under the fixed header; the bottom padding keeps
 // the last field / save column clear of Muse's bottom bar
-// (82px + safe-area, N0-3). A sheet that carries its own FAB needs
-// the taller clearance (168px + safe-area, N0-4) so the FAB cannot
-// cover the last row — pass `fab` to SheetBody there.
+// (24px + --bar-clear, the bar counted once — see theme.css). A
+// sheet that carries its own FAB needs the taller clearance
+// (96px + --bar-clear, N0-4) so the FAB cannot cover the last
+// row — pass `fab` to SheetBody there.
 //
 // Drag to close: the handle/header affordance is real, not just a
 // picture. Dragging down from the header (either face) — or from the
@@ -343,8 +344,8 @@ export function SheetBody({
       className={`min-h-0 flex-1 overflow-y-auto ${className}`}
       style={{
         paddingBottom: fab
-          ? "calc(168px + env(safe-area-inset-bottom, 0px))"
-          : "calc(82px + env(safe-area-inset-bottom, 0px))",
+          ? "calc(96px + var(--bar-clear))"
+          : "calc(24px + var(--bar-clear))",
       }}
     >
       {children}

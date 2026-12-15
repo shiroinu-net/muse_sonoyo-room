@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import type { Dataset, EventRow, IdeaRow } from "../lib/types";
 import { dateParts, todayLocalStr } from "../lib/format";
-import { ideaStamp, parseTags, sortIdeas } from "../lib/ideas";
+import { parseTags, sortIdeas } from "../lib/ideas";
 import { RoundIconButton } from "../ui/RoundIconButton";
 import { FIXTURE_MODE } from "../fixture";
 
@@ -175,7 +175,6 @@ export function HomeScreen({
             <ul>
               {visibleIdeas.map((idea) => {
                 const tags = parseTags(idea.tags);
-                const stamp = ideaStamp(idea);
                 return (
                   <li
                     key={idea.id}
@@ -188,15 +187,8 @@ export function HomeScreen({
                       onClick={() => onEditIdea(idea)}
                       className="block w-full py-3 text-left disabled:opacity-100"
                     >
-                      <span className="flex items-start gap-2">
-                        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-[22px]">
-                          {idea.title || "（無題）"}
-                        </span>
-                        {stamp && (
-                          <span className="shrink-0 pt-0.5 text-xs tabular-nums text-[var(--dim)]">
-                            {stamp}
-                          </span>
-                        )}
+                      <span className="block truncate text-[15px] font-semibold leading-[22px]">
+                        {idea.title || "（無題）"}
                       </span>
                       {idea.detail && (
                         <span className="mt-0.5 line-clamp-2 block text-[13px] leading-relaxed text-[var(--dim)]">
